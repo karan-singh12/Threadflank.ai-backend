@@ -122,6 +122,8 @@ export type ComposeInput = {
   outroSec: number;
   /** Seconds each rendered clip runs, used for the reported length. */
   shotSeconds: number;
+  /** Cut every clip to this many seconds (shorter than the render) so the reel hits its length. */
+  trimSec?: number;
   /** The brand's logo on disk, for the opening card. Optional. */
   logoFile?: string;
 };
@@ -169,7 +171,7 @@ export async function composeReel(input: ComposeInput): Promise<{ video: Buffer;
       const name = `seg-${String(i + 1).padStart(3, '0')}.mp4`;
       const local = `in-${i}.mp4`;
       await fs.copyFile(shot.file, path.join(dir, local));
-      await normalizeShot(dir, name, local, shot, typeface, text);
+      await normalizeShot(dir, name, local, shot, typeface, text, input.trimSec);
       segments.push(name);
     }
 
@@ -193,7 +195,8 @@ export async function composeReel(input: ComposeInput): Promise<{ video: Buffer;
     await run(['-y', '-f', 'concat', '-safe', '0', '-i', 'segments.txt', '-c', 'copy', '-movflags', '+faststart', 'reel.mp4'], dir);
 
     const video = await fs.readFile(path.join(dir, 'reel.mp4'));
-    const durationSec = Math.round(input.introSec + input.outroSec + input.shots.length * input.shotSeconds);
+    const each = input.trimSec ? Math.min(input.trimSec, input.shotSeconds) : input.shotSeconds;
+    const durationSec = Math.round(input.introSec + input.outroSec + input.shots.length * each);
     return { video, durationSec };
   } finally {
     await fs.rm(dir, { recursive: true, force: true }).catch(() => undefined);
@@ -222,6 +225,7 @@ async function normalizeShot(
   shot: ReelShotInput,
   typeface: string | null,
   text: TextWriter,
+  trimSec?: number,
 ) {
   const overlays: string[] = [];
   if (typeface) {
@@ -242,7 +246,8 @@ async function normalizeShot(
   }
   const chain = [FIT, ...overlays].join(',');
   await run(
-    ['-y', '-i', input, ...SILENT_AUDIO, '-filter_complex', `[0:v]${chain}[v]`, '-map', '[v]', '-map', '1:a', '-shortest', ...ENCODE, out],
+    // A trim is a plain output duration: a number we computed, never anything the brand typed.
+    ['-y', '-i', input, ...SILENT_AUDIO, '-filter_complex', `[0:v]${chain}[v]`, '-map', '[v]', '-map', '1:a', '-shortest', ...(trimSec ? ['-t', trimSec.toFixed(1)] : []), ...ENCODE, out],
     dir,
   );
 }

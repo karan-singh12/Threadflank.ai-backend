@@ -11,7 +11,8 @@ import type { BackdropPreset, FramingPreset, ModelPreset, PosePreset } from './m
  */
 
 export type ShootSetup = {
-  model: ModelPreset;
+  /** A studio body, or one of the brand's own models described in words (see avatars.ts). */
+  model: Pick<ModelPreset, 'prompt'>;
   pose: PosePreset;
   backdrop: BackdropPreset;
   framing: FramingPreset;
@@ -19,7 +20,13 @@ export type ShootSetup = {
   garment?: { title?: string; category?: string; colors?: string[] };
   /** A free-text line from the brand ("styled with gold jhumkas"). */
   direction?: string;
+  /** True when a second reference image shows the brand's own model, whose face must be kept. */
+  identityReference?: boolean;
 };
+
+/** Keeps the brand's own model recognisable from one shoot to the next. */
+export const IDENTITY_RULE =
+  'The second reference image shows the model to use. Keep the same person exactly: the same face, features, skin tone, hair and build. Take only the person from it, not their clothes or background.';
 
 /** Spelled out feature by feature, because "keep the garment the same" on its own is not enough. */
 export const GARMENT_FIDELITY_RULE =
@@ -57,6 +64,7 @@ export function buildShootPrompt(setup: ShootSetup): string {
     `The shot is ${framing.prompt}, set against ${backdrop.prompt}.`,
     'Shot on a full-frame camera with an 85mm lens at f/4, sharp focus on the garment, true-to-life colour, the quality of a studio catalogue shoot.',
     direction ? `Art direction from the brand: ${direction}` : '',
+    setup.identityReference ? IDENTITY_RULE : '',
     GARMENT_FIDELITY_RULE,
     SHOOT_NEGATIVE_RULE,
   ];

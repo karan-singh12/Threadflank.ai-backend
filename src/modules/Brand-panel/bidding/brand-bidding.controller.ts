@@ -26,6 +26,12 @@ export class BrandBiddingController {
     return { message: result.message, data: result.slot };
   }
 
+  @Get('winners')
+  @ApiOperation({ summary: "This month's spotlight: each position of the last closed round with its winning brand and amount" })
+  async winners(@CurrentBrand() brand: AuthenticatedBrand) {
+    return { message: 'Spotlight winners fetched', data: await this.biddingService.winners(brand.brandId) };
+  }
+
   @Get('wins')
   @ApiOperation({ summary: 'Slots this brand has won' })
   async wins(@CurrentBrand() brand: AuthenticatedBrand) {

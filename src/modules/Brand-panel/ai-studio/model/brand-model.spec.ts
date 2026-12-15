@@ -3,6 +3,8 @@ import { BadRequestException, ServiceUnavailableException } from '@nestjs/common
 import { BrandModelService, MODEL_SHOT_COST } from './brand-model.service';
 import { buildShootPrompt } from './model-prompt';
 import { BACKDROP_PRESETS, FRAMING_PRESETS, MODEL_PRESETS, POSE_PRESETS, findBackdrop, findFraming, findModel, findPose } from './model-presets';
+import { MAX_AVATARS, describeAvatar } from './avatars';
+import { clipSecondsFor } from '../reel-styles';
 
 const PHOTO = `data:image/jpeg;base64,${Buffer.from('jpeg-bytes').toString('base64')}`;
 const RENDERED = `data:image/png;base64,${Buffer.from('png-bytes').toString('base64')}`;
@@ -12,8 +14,25 @@ const SETUP = { modelId: 'curve', poseId: 'walk', backdropId: 'terrace', framing
 /** An in-memory BrandModelShot table plus the two credit statements the service leans on. */
 function fakeDb(credits = 100) {
   const rows: any[] = [];
+  const avatars: any[] = [];
   const state = { credits, grants: 0 };
   const prisma: any = {
+    brandAvatar: {
+      create: jest.fn(async ({ data }: any) => {
+        const row = { id: `a${avatars.length + 1}`, createdAt: new Date(), updatedAt: new Date(), portraitUrl: null, ...data };
+        avatars.push(row);
+        return row;
+      }),
+      count: jest.fn(async ({ where }: any) => avatars.filter((a) => a.brandId === where.brandId).length),
+      findMany: jest.fn(async ({ where }: any) => avatars.filter((a) => a.brandId === where.brandId)),
+      findFirst: jest.fn(async ({ where }: any) => avatars.find((a) => a.id === where.id && a.brandId === where.brandId) ?? null),
+      update: jest.fn(async ({ where, data }: any) => Object.assign(avatars.find((a) => a.id === where.id), data)),
+      deleteMany: jest.fn(async ({ where }: any) => {
+        const hit = avatars.filter((a) => a.id === where.id && a.brandId === where.brandId);
+        hit.forEach((a) => avatars.splice(avatars.indexOf(a), 1));
+        return { count: hit.length };
+      }),
+    },
     $queryRaw: jest.fn(async (_s: TemplateStringsArray, ...vals: any[]) => {
       const cost = vals[0];
       if (state.credits < cost) return [];
@@ -185,5 +204,89 @@ describe('BrandModelService gallery', () => {
   it('reports the cost and whether shoots can run', () => {
     expect(makeService().service.status()).toEqual({ available: true, cost: MODEL_SHOT_COST });
     expect(makeService({ images: { configured: false } }).service.status().available).toBe(false);
+  });
+});
+
+const AANYA = { name: 'Aanya', gender: 'woman', bodyId: 'curve', skinTone: 'wheatish', ageRange: '25-34', hair: 'long-wavy' };
+
+describe("the brand's own models", () => {
+  it('describes the model in words the engine reads, from fixed choices only', () => {
+    const words = describeAvatar(AANYA);
+    expect(words).toContain('woman');
+    expect(words).toContain('wheatish South Asian skin');
+    expect(words).toContain('long soft waves');
+    expect(words).toContain('curvy plus-size');
+    expect(words).not.toMatch(/fashion model with an? curvy/);
+  });
+
+  it('saves a model for free and keeps it to this brand', async () => {
+    const { service, db, images } = makeService({ credits: 20 });
+    const { avatar } = await service.createAvatar('b1', AANYA as any);
+    expect(avatar.name).toBe('Aanya');
+    expect(avatar.bodyLabel).toBe('Curve');
+    expect(avatar.portraitUrl).toBeNull();
+    expect(images.generate).not.toHaveBeenCalled();
+    expect(db.state.credits).toBe(20);
+    expect(await service.listAvatars('b2')).toHaveLength(0);
+    await expect(service.removeAvatar('b2', avatar.id)).rejects.toThrow(/not found/);
+  });
+
+  it('refuses a hairstyle that is not offered for that gender', async () => {
+    const { service } = makeService();
+    await expect(service.createAvatar('b1', { ...AANYA, hair: 'short-crop' } as any)).rejects.toThrow(BadRequestException);
+  });
+
+  it(`stops at ${MAX_AVATARS} models`, async () => {
+    const { service } = makeService();
+    for (let i = 0; i < MAX_AVATARS; i += 1) await service.createAvatar('b1', AANYA as any);
+    await expect(service.createAvatar('b1', AANYA as any)).rejects.toThrow(/up to/);
+  });
+
+  it('renders the portrait for the cost of a shot and refunds it when the engine fails', async () => {
+    const ok = makeService({ credits: 20 });
+    const { avatar } = await ok.service.createAvatar('b1', AANYA as any);
+    const { avatar: rendered, remainingCredits } = await ok.service.renderPortrait('b1', avatar.id);
+    expect(rendered.portraitUrl).toContain('/brand-model-shots/');
+    expect(remainingCredits).toBe(20 - MODEL_SHOT_COST);
+
+    const bad = makeService({ credits: 20, images: { error: new Error('RESOURCE_EXHAUSTED') } });
+    const saved = await bad.service.createAvatar('b1', { ...AANYA, renderPortrait: true } as any);
+    // The model is kept; only the portrait failed, and nothing was charged.
+    expect(saved.avatar.name).toBe('Aanya');
+    expect(saved.portraitError).toMatch(/out of quota/);
+    expect(bad.db.state.credits).toBe(20);
+  });
+
+  it('shoots on the model, showing the engine its portrait so the face stays the same', async () => {
+    const { service, images, db } = makeService();
+    const { avatar } = await service.createAvatar('b1', AANYA as any);
+    // A portrait the service can read back (the fake storage's paths don't exist on disk).
+    await db.prisma.brandAvatar.update({ where: { id: avatar.id }, data: { portraitUrl: RENDERED } });
+
+    const { shot } = await service.create('b1', { ...SETUP, modelId: undefined, avatarId: avatar.id } as any);
+    expect(images.calls[0].images).toHaveLength(2);
+    expect(images.calls[0].prompt).toContain('Keep the same person exactly');
+    expect(images.calls[0].prompt).toContain('wheatish South Asian skin');
+    expect(shot.avatarId).toBe(avatar.id);
+    expect(shot.modelLabel).toBe('Aanya');
+    expect((await service.list('b1'))[0].modelLabel).toBe('Aanya');
+  });
+
+  it("refuses another brand's model", async () => {
+    const { service } = makeService();
+    const { avatar } = await service.createAvatar('b2', AANYA as any);
+    await expect(service.create('b1', { ...SETUP, modelId: undefined, avatarId: avatar.id } as any)).rejects.toThrow(/no longer exists/);
+  });
+});
+
+describe('reel length', () => {
+  const style = { introSec: 2, outroSec: 3 };
+  it('trims clips so the reel lands on the length asked for', () => {
+    expect(clipSecondsFor(30, style, 5, 8)).toBe(5);
+    expect(clipSecondsFor(15, style, 3, 8)).toBe(3.3);
+  });
+  it('never stretches a clip past its render, and keeps old reels untouched', () => {
+    expect(clipSecondsFor(45, style, 3, 8)).toBe(8);
+    expect(clipSecondsFor(0, style, 4, 8)).toBe(8);
   });
 });

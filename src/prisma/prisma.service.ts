@@ -16,7 +16,9 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
       connectionString,
       max: 3, // Limit maximum database connections to avoid pool exhaustion
       idleTimeoutMillis: 30000,
-      connectionTimeoutMillis: 2000, // Fail fast rather than hanging
+      // A remote pooler (Supabase, Tokyo) often takes over 2s to hand out a connection from India;
+      // 2s made scheduled jobs fail with "Connection terminated due to connection timeout".
+      connectionTimeoutMillis: 10000,
     });
     // An idle connection that drops (database restart, network blip) is emitted as a pool
     // "error" event; with no listener Node treats it as fatal and the server exits.

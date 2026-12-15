@@ -9,7 +9,7 @@ import { grantBrandCredits, spendBrandCredits } from '../billing/brand-credits';
 import { BrandCatalogService } from '../catalog/brand-catalog.service';
 import { CreateBrandReelDto } from '../dto/brand-common.dto';
 import { composeReel, hasFfmpeg } from './reel-compose';
-import { MAX_SHOTS, MIN_SHOTS, REEL_STYLES, findReelStyle, presetForShot } from './reel-styles';
+import { MAX_SHOTS, MIN_SHOTS, REEL_LENGTHS, REEL_STYLES, clipSecondsFor, findReelStyle, presetForShot } from './reel-styles';
 import { VIDEO_NEGATIVE_PROMPT, buildVideoPrompt, findPreset } from './video-presets';
 import { VIDEO_ENGINES, engineById, pickVideoEngine, type VideoEngine } from './video-engines';
 
@@ -60,6 +60,7 @@ export class BrandReelService {
       minShots: MIN_SHOTS,
       maxShots: MAX_SHOTS,
       shotSeconds: picked?.engine.durationSec ?? 8,
+      lengths: REEL_LENGTHS,
       cost: REEL_COST,
     };
   }
@@ -140,6 +141,8 @@ export class BrandReelService {
         engine: engine.id,
         model: picked.model,
         credits: REEL_COST,
+        // The target length until it is stitched, then the real one (see compose).
+        durationSec: dto.lengthSec ?? 0,
         shots: {
           create: resolved.map((s) => ({
             position: s.position,
@@ -183,6 +186,25 @@ export class BrandReelService {
     }
     await this.prisma.brandReel.delete({ where: { id } });
     return { success: true, id };
+  }
+
+  /**
+   * Posts a finished reel to the brand's ThreadFlank story ring on Discover for 24 hours. Posting
+   * the same reel again while its story is still up returns that story instead of a duplicate.
+   */
+  async shareToStory(brandId: string, id: string) {
+    const reel = await this.prisma.brandReel.findFirst({ where: { id, brandId } });
+    if (!reel) throw new NotFoundException('Reel not found.');
+    if (reel.status !== 'READY' || !reel.videoUrl) throw new BadRequestException('This reel is not finished yet.');
+    const live = await this.prisma.brandStory.findFirst({
+      where: { brandId, mediaUrl: reel.videoUrl, isDeleted: false, expiresAt: { gt: new Date() } },
+    });
+    const story =
+      live ??
+      (await this.prisma.brandStory.create({
+        data: { brandId, mediaUrl: reel.videoUrl, mediaType: 'VIDEO', caption: reel.title.slice(0, 200), expiresAt: new Date(Date.now() + 24 * 3_600_000) },
+      }));
+    return { storyId: story.id, expiresAt: story.expiresAt.toISOString(), alreadyLive: Boolean(live) };
   }
 
   /** Collects finished shots, then stitches once they are all in. Never throws for engine errors. */
@@ -258,6 +280,9 @@ export class BrandReelService {
       }
 
       const site = this.siteOf(brand.websiteUrl, brand.name);
+      const engineSec = engineById(reel.engine, this.engines)?.durationSec ?? 8;
+      // durationSec holds the brand's target length while the reel is being made.
+      const clipSec = clipSecondsFor(reel.durationSec, style, shots.length, engineSec);
       const { video, durationSec } = await composeReel({
         shots,
         brandName: brand.name,
@@ -266,7 +291,8 @@ export class BrandReelService {
         cardColor: style.cardColor,
         introSec: style.introSec,
         outroSec: style.outroSec,
-        shotSeconds: engineById(reel.engine, this.engines)?.durationSec ?? 8,
+        shotSeconds: engineSec,
+        trimSec: clipSec < engineSec ? clipSec : undefined,
         logoFile,
       });
 
