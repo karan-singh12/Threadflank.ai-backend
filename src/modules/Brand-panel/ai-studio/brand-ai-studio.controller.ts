@@ -84,6 +84,13 @@ export class BrandAiStudioController {
     return { message: 'Reels fetched', data: await this.reels.list(brand.brandId) };
   }
 
+  @Post('reels/:id/story')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: "Post a finished reel to the brand's ThreadFlank story for 24 hours" })
+  async shareReel(@CurrentBrand() brand: AuthenticatedBrand, @Param('id') id: string) {
+    return { message: 'Posted to your ThreadFlank story', data: await this.reels.shareToStory(brand.brandId, id) };
+  }
+
   @Get('reels/:id')
   @ApiOperation({ summary: 'One reel; checks on its shots and stitches once they are all in' })
   async getReel(@CurrentBrand() brand: AuthenticatedBrand, @Param('id') id: string) {

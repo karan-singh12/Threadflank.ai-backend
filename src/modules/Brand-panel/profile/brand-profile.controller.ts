@@ -6,6 +6,17 @@ import { BrandAuthGuard, CurrentBrand } from '../auth/brand-auth.guard';
 import { IsBoolean, IsOptional } from 'class-validator';
 import { AuthenticatedBrand } from '../auth/brand-jwt.strategy';
 
+// Declared before the controller: the @Body() type is read as decorator metadata while the
+// controller class is being defined, so a class declared below it isn't initialised yet.
+/** One switch per kind in NOTIFY_KINDS; any left out keep their current value. */
+class NotifyPrefsDto {
+  @IsOptional() @IsBoolean() inbox?: boolean;
+  @IsOptional() @IsBoolean() reviews?: boolean;
+  @IsOptional() @IsBoolean() looks?: boolean;
+  @IsOptional() @IsBoolean() collabs?: boolean;
+  @IsOptional() @IsBoolean() ranking?: boolean;
+}
+
 @ApiTags('Brand Panel — Profile & Storefront')
 @ApiBearerAuth()
 @UseGuards(BrandAuthGuard)
@@ -38,13 +49,4 @@ export class BrandProfileController {
   async setNotifications(@CurrentBrand() brand: AuthenticatedBrand, @Body() dto: NotifyPrefsDto) {
     return { message: 'Notification settings saved', data: await this.profileService.setNotifications(brand.brandId, { ...dto }) };
   }
-}
-
-/** One switch per kind in NOTIFY_KINDS; any left out keep their current value. */
-class NotifyPrefsDto {
-  @IsOptional() @IsBoolean() inbox?: boolean;
-  @IsOptional() @IsBoolean() reviews?: boolean;
-  @IsOptional() @IsBoolean() looks?: boolean;
-  @IsOptional() @IsBoolean() collabs?: boolean;
-  @IsOptional() @IsBoolean() ranking?: boolean;
 }

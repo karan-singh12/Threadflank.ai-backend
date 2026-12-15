@@ -81,6 +81,22 @@ export const findReelStyle = (id: string) => REEL_STYLES.find((s) => s.id === id
 export const MIN_SHOTS = 3;
 export const MAX_SHOTS = 5;
 
+/** The lengths a brand can ask for: Stories and ads, the Reels sweet spot, a full lookbook. */
+export { REEL_LENGTHS } from '../dto/brand-common.dto';
+/** A clip shorter than this reads as a flash, not an outfit. */
+const MIN_CLIP_SEC = 2;
+
+/**
+ * Seconds each outfit stays on screen so the whole reel lands on `targetSec`. Clips are trimmed,
+ * never stretched, so a target the clips can't fill comes out shorter (the panel says so). No
+ * target (0, older reels) keeps every clip at the engine's full length.
+ */
+export function clipSecondsFor(targetSec: number, style: Pick<ReelStyle, 'introSec' | 'outroSec'>, shots: number, engineSec: number): number {
+  if (!targetSec || shots < 1) return engineSec;
+  const each = (targetSec - style.introSec - style.outroSec) / shots;
+  return Math.max(MIN_CLIP_SEC, Math.min(engineSec, Math.round(each * 10) / 10));
+}
+
 /**
  * The motion look for shot `index` of this style. Styles name their looks, but the preset list is
  * the backend's own, so anything missing falls back rather than failing the whole reel.

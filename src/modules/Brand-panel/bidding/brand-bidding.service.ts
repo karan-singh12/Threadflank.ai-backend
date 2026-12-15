@@ -38,6 +38,41 @@ export interface CreateCycleInput {
 }
 
 /**
+ * The ten positions every monthly round opens with, best first. Starting bids follow the admin
+ * panel's defaults for the top boards and step down for the rest.
+ */
+export const MONTHLY_SLOTS: CreateCycleInput['slots'] = [
+  { title: 'Hero Runway Board #1', category: 'All Fashion - Platform Hero Carousel', minBid: 10000 },
+  { title: 'Spotlight Runway Board #2', category: 'Ethnic Wear & Wedding Spotlight', minBid: 5000 },
+  { title: 'Bridal Showcase Board #3', category: 'Luxury Designer Bridal', minBid: 5000 },
+  { title: 'Trending Ateliers Board #4', category: 'Trending D2C Brands of the Month', minBid: 2000 },
+  { title: 'Runway Position #5', category: 'Discover Runway', minBid: 2000 },
+  { title: 'Runway Position #6', category: 'Discover Runway', minBid: 2000 },
+  { title: 'Runway Position #7', category: 'Discover Runway', minBid: 1000 },
+  { title: 'Runway Position #8', category: 'Discover Runway', minBid: 1000 },
+  { title: 'Runway Position #9', category: 'Discover Runway', minBid: 1000 },
+  { title: 'Runway Position #10', category: 'Discover Runway', minBid: 1000 },
+];
+
+const IST_OFFSET_MS = 330 * 60_000;
+/** Bidding closes this long before the month ends, and winners are announced then (23:00 IST on the last day). */
+const CLOSES_BEFORE_MONTH_END_MS = 60 * 60_000;
+/** Lock key that keeps two servers from opening the same month's round twice. */
+const MONTHLY_ROUND_LOCK = 8_204_117;
+
+/**
+ * The round brands bid on during this month (India time): it places them next month. Bidding
+ * closes an hour before this month ends, which is when the winners are announced.
+ * e.g. on 13 Dec 2026 → "January 2027 runway", closing 31 Dec 23:00 IST.
+ */
+export function nextMonthlyRound(now = new Date()) {
+  const ist = new Date(now.getTime() + IST_OFFSET_MS);
+  const firstOfNext = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() + 1, 1);
+  const month = new Date(firstOfNext).toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  return { label: `${month} runway`, endsAt: new Date(firstOfNext - IST_OFFSET_MS - CLOSES_BEFORE_MONTH_END_MS) };
+}
+
+/**
  * Runway auctions. Admins open a cycle with its slots; approved brands bid until it ends; the highest
  * bid on each slot wins when the cycle closes. Bids are append-only, so the standing is always derived
  * from the bids themselves and two brands bidding at once can never corrupt each other.
@@ -50,10 +85,39 @@ export class BrandBiddingService {
 
   private async openCycle() {
     await this.closeExpired();
-    return this.prisma.bidCycle.findFirst({
-      where: { status: BidCycleStatus.OPEN },
-      orderBy: { endsAt: 'asc' },
-      include: { slots: { orderBy: { rank: 'asc' }, include: { bids: { select: { brandId: true, amount: true, createdAt: true } } } } },
+    const find = () =>
+      this.prisma.bidCycle.findFirst({
+        where: { status: BidCycleStatus.OPEN },
+        orderBy: { endsAt: 'asc' },
+        include: { slots: { orderBy: { rank: 'asc' }, include: { bids: { select: { brandId: true, amount: true, createdAt: true } } } } },
+      });
+    const open = await find();
+    if (open) return open;
+    return (await this.ensureMonthlyRound()) ? find() : null;
+  }
+
+  /**
+   * Opens next month's round with its ten positions when no auction is open. A month that already
+   * has a round (staff opened one, or closed it early) is left alone. Returns true if it opened one.
+   */
+  async ensureMonthlyRound(now = new Date()) {
+    const { label, endsAt } = nextMonthlyRound(now);
+    // In the last hour of the month bidding is closed; the next round opens at midnight.
+    if (endsAt.getTime() <= now.getTime()) return false;
+    // Cheap check first: the minute cron lands here and almost always finds the round open.
+    if (await this.prisma.bidCycle.findFirst({ where: { OR: [{ status: BidCycleStatus.OPEN }, { label }] }, select: { id: true } })) return false;
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${MONTHLY_ROUND_LOCK})`;
+      const exists = await tx.bidCycle.findFirst({ where: { OR: [{ status: BidCycleStatus.OPEN }, { label }] }, select: { id: true } });
+      if (exists) return false;
+      await tx.bidCycle.create({
+        data: {
+          label,
+          endsAt,
+          slots: { create: MONTHLY_SLOTS.map((s, i) => ({ rank: i + 1, title: s.title, category: s.category, minBid: s.minBid ?? 1000 })) },
+        },
+      });
+      return true;
     });
   }
 
@@ -121,10 +185,47 @@ export class BrandBiddingService {
     return slots.map((s) => ({ id: s.id, rank: s.rank, title: s.title, category: s.category, amount: s.winningAmount, period: s.cycle.label, endedAt: s.cycle.endsAt.toISOString(), paid: s.paid }));
   }
 
+  /**
+   * This month's spotlight: every position of the latest closed round that had a winner (the same
+   * round shoppers see on Discover), with the winning brand and amount. `you` marks this brand.
+   */
+  async winners(brandId: string) {
+    const cycle = await this.prisma.bidCycle.findFirst({
+      where: { status: BidCycleStatus.CLOSED, slots: { some: { winnerBrandId: { not: null } } } },
+      orderBy: { closedAt: 'desc' },
+      include: { slots: { orderBy: { rank: 'asc' } } },
+    });
+    if (!cycle) return { period: null, closedAt: null, slots: [] };
+    const ids = cycle.slots.map((s) => s.winnerBrandId).filter((x): x is string => !!x);
+    const brands = await this.prisma.brand.findMany({ where: { id: { in: ids }, isDeleted: false }, select: { id: true, name: true, slug: true, logoUrl: true } });
+    const byId = new Map(brands.map((b) => [b.id, b]));
+    return {
+      period: cycle.label,
+      closedAt: (cycle.closedAt ?? cycle.endsAt).toISOString(),
+      slots: cycle.slots.map((s) => {
+        const b = s.winnerBrandId ? byId.get(s.winnerBrandId) : undefined;
+        return {
+          rank: s.rank,
+          title: s.title,
+          category: s.category,
+          amount: s.winningAmount,
+          brand: b ? { name: b.name, slug: b.slug, logoUrl: b.logoUrl } : null,
+          you: s.winnerBrandId === brandId,
+        };
+      }),
+    };
+  }
+
   // ── Closing ─────────────────────────────────────────────────────────────
 
-  /** Closes every cycle past its end time and records each slot's winner. Safe to run repeatedly. */
+  /** Every minute: close rounds that have ended, then make sure next month's round is open. */
   @Cron('* * * * *')
+  async tick() {
+    await this.closeExpired();
+    await this.ensureMonthlyRound();
+  }
+
+  /** Closes every cycle past its end time and records each slot's winner. Safe to run repeatedly. */
   async closeExpired() {
     const due = await this.prisma.bidCycle.findMany({ where: { status: BidCycleStatus.OPEN, endsAt: { lte: new Date() } }, select: { id: true } });
     for (const { id } of due) await this.closeCycle(id);

@@ -555,6 +555,8 @@ export class CreateBrandVideoDto {
 }
 
 export const REEL_STYLE_IDS = ['lookbook', 'drop_teaser', 'festive_edit', 'detail_study'] as const;
+/** Reel lengths a brand can ask for, in seconds (re-exported by ai-studio/reel-styles.ts). */
+export const REEL_LENGTHS = [15, 30, 45] as const;
 
 /** One outfit in a reel: a garment from the catalog or a photo the brand uploaded. */
 export class BrandReelShotDto {
@@ -610,6 +612,11 @@ export class CreateBrandReelDto {
   @MaxLength(300)
   @IsOptional()
   prompt?: string;
+
+  @ApiPropertyOptional({ example: 30, enum: REEL_LENGTHS, description: 'Target length in seconds; clips are trimmed to fit' })
+  @IsIn(REEL_LENGTHS)
+  @IsOptional()
+  lengthSec?: number;
 }
 
 export class TrackClickDto {

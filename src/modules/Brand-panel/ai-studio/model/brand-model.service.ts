@@ -18,7 +18,20 @@ import {
 } from './model-presets';
 import { buildShootPrompt } from './model-prompt';
 import { PHOTO_TOOL_COST, photoToolPrompt, TOOL_PREFIX, toolLabel } from './photo-tools';
-import { PhotoToolDto } from './brand-model.dto';
+import { CreateAvatarDto, PhotoToolDto } from './brand-model.dto';
+import {
+  AVATAR_AGES,
+  AVATAR_GENDERS,
+  AVATAR_HAIR,
+  AVATAR_PREFIX,
+  AVATAR_SKIN_TONES,
+  MAX_AVATARS,
+  describeAvatar,
+  hairFits,
+  portraitPrompt,
+} from './avatars';
+
+type AvatarRow = Awaited<ReturnType<PrismaService['brandAvatar']['findFirstOrThrow']>>;
 
 /** Credits one model shot costs. Taken when it starts, given straight back if the engine fails. */
 export const MODEL_SHOT_COST = 6;
@@ -56,6 +69,14 @@ export class BrandModelService {
       backdrops: BACKDROP_PRESETS,
       framings: FRAMING_PRESETS,
       cost: MODEL_SHOT_COST,
+      /** The choices a brand builds its own model from. */
+      avatar: {
+        genders: AVATAR_GENDERS,
+        skinTones: AVATAR_SKIN_TONES,
+        ages: AVATAR_AGES,
+        hair: AVATAR_HAIR,
+        max: MAX_AVATARS,
+      },
     };
   }
 
@@ -68,7 +89,10 @@ export class BrandModelService {
   }
 
   async create(brandId: string, dto: CreateModelShotDto) {
-    const model = findModel(dto.modelId);
+    // The brand's own model when it names one, otherwise a studio body.
+    const avatar = dto.avatarId ? await this.prisma.brandAvatar.findFirst({ where: { id: dto.avatarId, brandId } }) : null;
+    if (dto.avatarId && !avatar) throw new NotFoundException('That model no longer exists.');
+    const model = avatar ? { prompt: describeAvatar(avatar) } : findModel(dto.modelId ?? '');
     const pose = findPose(dto.poseId);
     const backdrop = findBackdrop(dto.backdropId);
     const framing = findFraming(dto.framingId ?? 'full');
@@ -84,6 +108,9 @@ export class BrandModelService {
     }
 
     const source = await loadSourceImage(sourceImageUrl);
+    // The model's portrait goes in as a second reference so the same face comes back every time.
+    // A portrait that can no longer be read is skipped: the description still holds the look.
+    const portrait = avatar?.portraitUrl ? await loadSourceImage(avatar.portraitUrl).catch(() => null) : null;
     const prompt = buildShootPrompt({
       model,
       pose,
@@ -91,6 +118,7 @@ export class BrandModelService {
       framing,
       garment: garment ? { title: garment.title, category: garment.category, colors: garment.colors } : undefined,
       direction: dto.direction,
+      identityReference: Boolean(portrait),
     });
 
     const remaining = await spendBrandCredits(this.prisma, brandId, MODEL_SHOT_COST);
@@ -105,7 +133,7 @@ export class BrandModelService {
       const result = await this.withTimeout(
         this.images.generate({
           prompt,
-          images: [asDataUri(source)],
+          images: portrait ? [asDataUri(source), asDataUri(portrait)] : [asDataUri(source)],
           // A shoot has to read the garment photo, so it needs an engine that takes a reference image.
           engines: ['gemini'],
           aspectRatio: framing.id === 'detail' ? '1:1' : '3:4',
@@ -126,7 +154,7 @@ export class BrandModelService {
       data: {
         brandId,
         garmentId: garment?.id ?? null,
-        modelId: model.id,
+        modelId: avatar ? `${AVATAR_PREFIX}${avatar.id}` : (dto.modelId as string),
         poseId: pose.id,
         backdropId: backdrop.id,
         framingId: framing.id,
@@ -140,7 +168,89 @@ export class BrandModelService {
       },
     });
     await this.trim(brandId);
-    return { shot: this.toView(shot), remainingCredits: remaining };
+    return { shot: this.toView(shot, avatar ? new Map([[avatar.id, avatar.name]]) : undefined), remainingCredits: remaining };
+  }
+
+  // ── The brand's own models ────────────────────────────────────────────────
+
+  async listAvatars(brandId: string) {
+    const rows = await this.prisma.brandAvatar.findMany({ where: { brandId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }] });
+    return rows.map((a) => this.avatarView(a));
+  }
+
+  /** Saving a model is free; rendering its portrait is charged like a shoot (and refunded if it fails). */
+  async createAvatar(
+    brandId: string,
+    dto: CreateAvatarDto,
+  ): Promise<{ avatar: ReturnType<BrandModelService['avatarView']>; remainingCredits: number | null; portraitError?: string }> {
+    if (!hairFits(dto.hair, dto.gender)) throw new BadRequestException('Choose a hairstyle from the list for this model.');
+    const count = await this.prisma.brandAvatar.count({ where: { brandId } });
+    if (count >= MAX_AVATARS) throw new BadRequestException(`You can keep up to ${MAX_AVATARS} models. Delete one to make another.`);
+
+    const avatar = await this.prisma.brandAvatar.create({
+      data: {
+        brandId,
+        name: dto.name.trim().slice(0, 40),
+        gender: dto.gender,
+        bodyId: dto.bodyId,
+        skinTone: dto.skinTone,
+        ageRange: dto.ageRange,
+        hair: dto.hair,
+        notes: dto.notes?.trim() || null,
+      },
+    });
+    if (!dto.renderPortrait) return { avatar: this.avatarView(avatar), remainingCredits: null };
+    // The model is kept even if the portrait fails: the brand can try the render again.
+    try {
+      return await this.renderPortrait(brandId, avatar.id);
+    } catch (err) {
+      return { avatar: this.avatarView(avatar), remainingCredits: null, portraitError: err instanceof Error ? err.message : 'The portrait could not be rendered.' };
+    }
+  }
+
+  /** Renders (or re-renders) the reference portrait every later shoot is matched to. */
+  async renderPortrait(brandId: string, id: string) {
+    const avatar = await this.prisma.brandAvatar.findFirst({ where: { id, brandId } });
+    if (!avatar) throw new NotFoundException('Model not found.');
+    if (!this.images.hasEngine(['gemini'])) throw new ServiceUnavailableException('Portraits are not connected yet. No credits were charged.');
+
+    const remaining = await spendBrandCredits(this.prisma, brandId, MODEL_SHOT_COST);
+    if (remaining === null) throw new BadRequestException(`A portrait costs ${MODEL_SHOT_COST} AI credits. Buy a credit pack to keep going.`);
+
+    let portraitUrl: string;
+    try {
+      const result = await this.withTimeout(this.images.generate({ prompt: portraitPrompt(avatar), engines: ['gemini'], aspectRatio: '3:4' }));
+      portraitUrl = await this.store(result.url, brandId);
+    } catch (err) {
+      await grantBrandCredits(this.prisma, brandId, MODEL_SHOT_COST);
+      this.logger.warn(`Portrait failed for brand ${brandId}: ${err}`);
+      throw new ServiceUnavailableException(`The portrait could not be rendered: ${this.reason(err)} No credits were charged.`);
+    }
+    const saved = await this.prisma.brandAvatar.update({ where: { id: avatar.id }, data: { portraitUrl } });
+    return { avatar: this.avatarView(saved), remainingCredits: remaining };
+  }
+
+  /** Shoots already taken on the model stay in the gallery, labelled by the model's old name. */
+  async removeAvatar(brandId: string, id: string) {
+    const { count } = await this.prisma.brandAvatar.deleteMany({ where: { id, brandId } });
+    if (count === 0) throw new NotFoundException('Model not found.');
+    return { success: true, id };
+  }
+
+  private avatarView(a: AvatarRow) {
+    return {
+      id: a.id,
+      name: a.name,
+      gender: a.gender,
+      bodyId: a.bodyId,
+      bodyLabel: findModel(a.bodyId)?.label ?? a.bodyId,
+      skinTone: a.skinTone,
+      ageRange: a.ageRange,
+      hair: a.hair,
+      notes: a.notes,
+      portraitUrl: a.portraitUrl,
+      createdAt: a.createdAt.toISOString(),
+    };
   }
 
   /**
@@ -199,18 +309,25 @@ export class BrandModelService {
   }
 
   async list(brandId: string) {
+    const names = await this.avatarNames(brandId);
     const rows = await this.prisma.brandModelShot.findMany({
       where: { brandId },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: GALLERY_MAX,
     });
-    return rows.map((r) => this.toView(r));
+    return rows.map((r) => this.toView(r, names));
   }
 
   async get(brandId: string, id: string) {
     const row = await this.prisma.brandModelShot.findFirst({ where: { id, brandId } });
     if (!row) throw new NotFoundException('Model shot not found.');
-    return this.toView(row);
+    return this.toView(row, await this.avatarNames(brandId));
+  }
+
+  /** The brand's model names by id, so a shot taken on one can say whose it is. */
+  private async avatarNames(brandId: string) {
+    const rows = await this.prisma.brandAvatar.findMany({ where: { brandId }, select: { id: true, name: true } });
+    return new Map(rows.map((r) => [r.id, r.name]));
   }
 
   async remove(brandId: string, id: string) {
@@ -270,12 +387,15 @@ export class BrandModelService {
     return 'the image engine could not complete it.';
   }
 
-  private toView(s: ShotRow) {
+  private toView(s: ShotRow, avatars?: Map<string, string>) {
+    const avatarId = s.modelId.startsWith(AVATAR_PREFIX) ? s.modelId.slice(AVATAR_PREFIX.length) : null;
     return {
       id: s.id,
       garmentId: s.garmentId,
       modelId: s.modelId,
-      modelLabel: toolLabel(s.modelId) ?? findModel(s.modelId)?.label ?? s.modelId,
+      /** Set when the shot was taken on one of the brand's own models. */
+      avatarId,
+      modelLabel: avatarId ? (avatars?.get(avatarId) ?? 'Deleted model') : (toolLabel(s.modelId) ?? findModel(s.modelId)?.label ?? s.modelId),
       poseId: s.poseId,
       poseLabel: findPose(s.poseId)?.label ?? s.poseId,
       backdropId: s.backdropId,

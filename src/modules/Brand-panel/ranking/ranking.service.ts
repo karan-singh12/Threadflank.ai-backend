@@ -63,7 +63,7 @@ export class RankingService {
           FROM ev GROUP BY "brandId", type, "productId", "userId", day
         )
         SELECT "brandId", type,
-               SUM(CASE WHEN anon THEN LEAST(n, CASE WHEN type IN ('STORE_VIEW', 'PRODUCT_VIEW') THEN ${ANON_CAP.views} ELSE ${ANON_CAP.other} END) * w ELSE w END)::float AS pts
+               SUM(CASE WHEN anon THEN LEAST(n, CASE WHEN type IN ('STORE_VIEW', 'PRODUCT_VIEW') THEN ${ANON_CAP.views}::bigint ELSE ${ANON_CAP.other}::bigint END) * w ELSE w END)::float AS pts
         FROM grouped GROUP BY "brandId", type`),
       this.prisma.brandProduct.groupBy({ by: ['brandId'], where: { status: 'PUBLISHED' }, _count: { _all: true } }),
       this.prisma.brandDrop.groupBy({ by: ['brandId'], where: { launchDate: { gte: start, lt: until } }, _count: { _all: true } }),

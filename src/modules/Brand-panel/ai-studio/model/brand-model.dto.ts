@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { AVATAR_AGE_IDS, AVATAR_GENDER_IDS, AVATAR_HAIR_IDS, AVATAR_SKIN_IDS } from './avatars';
 import { BACKDROP_PRESET_IDS, FRAMING_PRESET_IDS, MODEL_PRESET_IDS, POSE_PRESET_IDS } from './model-presets';
 import { PHOTO_TOOL_IDS, type PhotoToolId } from './photo-tools';
 
@@ -22,9 +23,16 @@ export class CreateModelShotDto {
   @IsOptional()
   customImageUrl?: string;
 
-  @ApiProperty({ example: 'regular', enum: MODEL_PRESET_IDS })
+  @ApiPropertyOptional({ example: 'cmavatar01', description: "One of the brand's own models; takes the place of modelId" })
+  @IsString()
+  @MaxLength(40)
+  @IsOptional()
+  avatarId?: string;
+
+  @ApiPropertyOptional({ example: 'regular', enum: MODEL_PRESET_IDS, description: 'A studio body; required unless avatarId is given' })
+  @ValidateIf((o: CreateModelShotDto) => !o.avatarId)
   @IsIn(MODEL_PRESET_IDS)
-  modelId!: string;
+  modelId?: string;
 
   @ApiProperty({ example: 'front', enum: POSE_PRESET_IDS })
   @IsIn(POSE_PRESET_IDS)
@@ -79,4 +87,44 @@ export class PhotoToolDto {
   @MaxLength(60)
   @IsOptional()
   headline?: string;
+}
+
+/** A brand's own model: fixed choices only, so the engine is always given words we wrote. */
+export class CreateAvatarDto {
+  @ApiProperty({ example: 'Aanya' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(40)
+  name!: string;
+
+  @ApiProperty({ enum: AVATAR_GENDER_IDS })
+  @IsIn(AVATAR_GENDER_IDS)
+  gender!: string;
+
+  @ApiProperty({ enum: MODEL_PRESET_IDS })
+  @IsIn(MODEL_PRESET_IDS)
+  bodyId!: string;
+
+  @ApiProperty({ enum: AVATAR_SKIN_IDS })
+  @IsIn(AVATAR_SKIN_IDS)
+  skinTone!: string;
+
+  @ApiProperty({ enum: AVATAR_AGE_IDS })
+  @IsIn(AVATAR_AGE_IDS)
+  ageRange!: string;
+
+  @ApiProperty({ enum: AVATAR_HAIR_IDS })
+  @IsIn(AVATAR_HAIR_IDS)
+  hair!: string;
+
+  @ApiPropertyOptional({ example: 'Sharp jawline, a small nose pin' })
+  @IsString()
+  @MaxLength(160)
+  @IsOptional()
+  notes?: string;
+
+  @ApiPropertyOptional({ description: 'Render the portrait straight away (takes credits; refunded if it fails)' })
+  @IsBoolean()
+  @IsOptional()
+  renderPortrait?: boolean;
 }
