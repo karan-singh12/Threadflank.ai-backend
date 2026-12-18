@@ -569,6 +569,25 @@ export class BrandCatalogService {
     return rows.map(toPublicProduct);
   }
 
+  /**
+   * listPublic for many brands in one query (the Brands page), at most `limit` per brand, in the
+   * same order. One round trip instead of one per brand keeps the small connection pool free.
+   */
+  async listPublicMany(brandIds: string[], limit: number): Promise<Map<string, PublicProduct[]>> {
+    const byBrand = new Map<string, PublicProduct[]>(brandIds.map((id) => [id, []]));
+    if (brandIds.length === 0) return byBrand;
+    const rows = await this.prisma.brandProduct.findMany({
+      where: { brandId: { in: brandIds }, status: 'PUBLISHED' },
+      orderBy: [{ featured: 'desc' }, { createdAt: 'desc' }],
+      include: WITH_COUNTS,
+    });
+    for (const r of rows) {
+      const list = byBrand.get(r.brandId);
+      if (list && list.length < limit) list.push(toPublicProduct(r));
+    }
+    return byBrand;
+  }
+
   /** A shopper tapped Buy. Counted per garment; returns where to send them. */
   async recordPublicClick(productId: string, ref?: string): Promise<{ buyUrl: string } | null> {
     const row = await this.prisma.brandProduct.findFirst({

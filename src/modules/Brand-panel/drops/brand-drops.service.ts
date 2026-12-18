@@ -128,6 +128,28 @@ export class BrandDropsService {
     });
   }
 
+  /** listPublic for many brands in one query plus one waitlist lookup (the Brands page). */
+  async listPublicMany(brandIds: string[], userId?: string) {
+    const byBrand = new Map<string, Array<Omit<LaunchDropEntity, 'skuCount'> & { joined: boolean }>>(brandIds.map((id) => [id, []]));
+    if (brandIds.length === 0) return byBrand;
+    const rows = await this.prisma.brandDrop.findMany({
+      where: { brandId: { in: brandIds }, launchDate: { gt: new Date(Date.now() - LIVE_WINDOW_MS) } },
+      orderBy: { launchDate: 'asc' },
+      include: WITH_COUNT,
+    });
+    const joined =
+      userId && rows.length > 0
+        ? new Set((await this.prisma.dropWaitlistEntry.findMany({ where: { userId, dropId: { in: rows.map((r) => r.id) } }, select: { dropId: true } })).map((w) => w.dropId))
+        : new Set<string>();
+    for (const r of rows) {
+      const list = byBrand.get(r.brandId);
+      if (!list || list.length >= 20) continue;
+      const { skuCount: _s, ...drop } = toEntity(r);
+      list.push({ ...drop, joined: joined.has(r.id) });
+    }
+    return byBrand;
+  }
+
   private async publicDrop(dropId: string) {
     const drop = await this.prisma.brandDrop.findFirst({ where: { id: dropId, brand: { isDeleted: false, status: 'ACTIVE' } } });
     if (!drop) throw new NotFoundException('Drop not found.');

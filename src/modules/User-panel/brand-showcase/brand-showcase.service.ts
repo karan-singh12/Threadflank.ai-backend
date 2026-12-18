@@ -68,13 +68,22 @@ export class BrandShowcaseService {
       orderBy: { name: 'asc' },
       take: 40,
     });
-    return Promise.all(
-      brands.map(async (brand) => ({
-        brand: toPublicBrand(brand),
-        products: await this.productsFor(brand, 12),
-        drops: await this.dropsSvc.listPublic(brand.id, userId),
-      })),
-    );
+    // Batched: one query for every brand's pieces and one for drops, then the post-derived
+    // fallback only for brands with no pieces yet, a few at a time. Firing three queries per brand
+    // at once (~120) queued past the pool's connect timeout and failed the page with a 500.
+    const ids = brands.map((b) => b.id);
+    const [products, drops] = await Promise.all([this.catalogSvc.listPublicMany(ids, 12), this.dropsSvc.listPublicMany(ids, userId)]);
+    const empty = brands.filter((b) => (products.get(b.id) ?? []).length === 0);
+    for (let i = 0; i < empty.length; i += 2) {
+      const chunk = empty.slice(i, i + 2);
+      const fallbacks = await Promise.all(chunk.map((b) => this.productsFor(b, 12)));
+      chunk.forEach((b, j) => products.set(b.id, fallbacks[j]));
+    }
+    return brands.map((brand) => ({
+      brand: toPublicBrand(brand),
+      products: products.get(brand.id) ?? [],
+      drops: drops.get(brand.id) ?? [],
+    }));
   }
 
   async catalog(slug: string) {
