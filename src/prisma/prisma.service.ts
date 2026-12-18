@@ -14,7 +14,9 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
     }
     const pool = new Pool({
       connectionString,
-      max: 3, // Limit maximum database connections to avoid pool exhaustion
+      // Supabase's transaction pooler (port 6543) multiplexes client connections, so 10 is cheap;
+      // 3 queued busy pages (Brands, Discover) past the connect timeout and returned 500s.
+      max: Number(process.env.DB_POOL_MAX) || 10,
       idleTimeoutMillis: 30000,
       // A remote pooler (Supabase, Tokyo) often takes over 2s to hand out a connection from India;
       // 2s made scheduled jobs fail with "Connection terminated due to connection timeout".
