@@ -160,6 +160,8 @@ export async function composeReel(input: ComposeInput): Promise<{ video: Buffer;
         lines: [
           { file: await text.write(input.brandName), size: 84, y: '(h/2)-40' },
           { file: await text.write('Try it on before you buy'), size: 40, y: '(h/2)+70', alpha: 0.72 },
+          // The platform, small, under the brand: the same badge the studio preview shows.
+          { file: await text.write('on ThreadFlank'), size: 32, y: '(h/2)+150', alpha: 0.6 },
         ],
         logo,
         typeface,
@@ -183,6 +185,7 @@ export async function composeReel(input: ComposeInput): Promise<{ video: Buffer;
         lines: [
           { file: await text.write(input.outroLine), size: 56, y: '(h/2)-30' },
           { file: await text.write(input.site), size: 44, y: '(h/2)+60', alpha: 0.75 },
+          { file: await text.write('Available on ThreadFlank'), size: 32, y: '(h/2)+150', alpha: 0.6 },
         ],
         logo,
         typeface,
