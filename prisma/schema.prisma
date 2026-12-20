@@ -1482,6 +1482,8 @@ model BrandVideo {
   error          String?
   credits        Int
   refunded       Boolean  @default(false)
+  /// Shown in the shopper Feed (/feed/media). On by default; the brand can turn it off in its Content library.
+  showInFeed     Boolean  @default(true)
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   finishedAt     DateTime?
@@ -1532,6 +1534,8 @@ model BrandModelShot {
   provider       String // "gemini" | "replicate"
   model          String
   credits        Int
+  /// Shown in the shopper Feed (/feed/media). On by default; the brand can turn it off in its Content library.
+  showInFeed     Boolean  @default(true)
   createdAt      DateTime @default(now())
 
   brand Brand @relation(fields: [brandId], references: [id], onDelete: Cascade)
@@ -1558,6 +1562,8 @@ model BrandReel {
   error       String?
   credits     Int
   refunded    Boolean   @default(false)
+  /// Shown in the shopper Feed (/feed/media). On by default; the brand can turn it off in its Content library.
+  showInFeed     Boolean  @default(true)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   finishedAt  DateTime?
