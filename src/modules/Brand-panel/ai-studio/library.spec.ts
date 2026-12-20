@@ -33,4 +33,27 @@ describe('content library', () => {
     expect((await s.list('b1', { tag: 'Diwali' })).items.map((i) => i.id)).toEqual(['r1']);
     expect((await s.list('b1', { q: 'festive' })).items.map((i) => i.id)).toEqual(['c1']);
   });
+
+  it('shows media in the Feed by default and leaves copy out', async () => {
+    const r = await svc().list('b1');
+    expect(Object.fromEntries(r.items.map((i) => [i.id, i.inFeed]))).toEqual({ p1: true, r1: true, c1: undefined });
+  });
+
+  describe('setInFeed', () => {
+    const updateMany = jest.fn();
+    const feedSvc = () => new ContentLibraryService({ brandModelShot: { updateMany }, brandVideo: { updateMany }, brandReel: { updateMany } } as any);
+    beforeEach(() => updateMany.mockReset());
+
+    it("switches only the brand's own item", async () => {
+      updateMany.mockResolvedValue({ count: 1 });
+      await expect(feedSvc().setInFeed('b1', 'reel', 'r1', false)).resolves.toEqual({ kind: 'reel', id: 'r1', inFeed: false });
+      expect(updateMany).toHaveBeenCalledWith({ where: { id: 'r1', brandId: 'b1' }, data: { showInFeed: false } });
+    });
+
+    it("refuses copy and other brands' items", async () => {
+      await expect(feedSvc().setInFeed('b1', 'copy', 'c1', true)).rejects.toThrow('Only model shots');
+      updateMany.mockResolvedValue({ count: 0 });
+      await expect(feedSvc().setInFeed('b1', 'photo', 'p9', true)).rejects.toThrow('Item not found');
+    });
+  });
 });

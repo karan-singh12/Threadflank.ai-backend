@@ -15,6 +15,8 @@ export type LibraryItem = {
   text: string;
   /** e.g. "Instagram caption" for copy, "Slim · studio" for a model shot. */
   detail: string;
+  /** Media only: whether it shows in the shopper Feed. Copy never does, so it has no value. */
+  inFeed?: boolean;
   folder: string | null;
   tags: string[];
   createdAt: string;
@@ -56,9 +58,9 @@ export class ContentLibraryService {
 
     const items: LibraryItem[] = [
       ...copy.map((c) => ({ kind: 'copy' as const, id: c.id, title: c.title, url: '', text: c.body, detail: c.contentType.replace(/_/g, ' ').toLowerCase(), createdAt: c.createdAt.toISOString(), ...withMeta('copy', c.id) })),
-      ...photos.map((p) => ({ kind: 'photo' as const, id: p.id, title: toolLabel(p.modelId) ?? 'Model shot', url: p.imageUrl, text: p.direction ?? '', detail: toolLabel(p.modelId) ? p.backdropId : [p.modelId, p.poseId, p.backdropId].join(' · '), createdAt: p.createdAt.toISOString(), ...withMeta('photo', p.id) })),
-      ...videos.map((v) => ({ kind: 'video' as const, id: v.id, title: 'Motion video', url: v.videoUrl!, text: v.prompt, detail: `${v.durationSec}s · ${v.aspectRatio}`, createdAt: v.createdAt.toISOString(), ...withMeta('video', v.id) })),
-      ...reels.map((r) => ({ kind: 'reel' as const, id: r.id, title: r.title || 'Reel', url: r.videoUrl!, text: '', detail: `${r.durationSec}s · ${r.aspectRatio}`, createdAt: r.createdAt.toISOString(), ...withMeta('reel', r.id) })),
+      ...photos.map((p) => ({ kind: 'photo' as const, id: p.id, title: toolLabel(p.modelId) ?? 'Model shot', url: p.imageUrl, text: p.direction ?? '', detail: toolLabel(p.modelId) ? p.backdropId : [p.modelId, p.poseId, p.backdropId].join(' · '), inFeed: p.showInFeed !== false, createdAt: p.createdAt.toISOString(), ...withMeta('photo', p.id) })),
+      ...videos.map((v) => ({ kind: 'video' as const, id: v.id, title: 'Motion video', url: v.videoUrl!, text: v.prompt, detail: `${v.durationSec}s · ${v.aspectRatio}`, inFeed: v.showInFeed !== false, createdAt: v.createdAt.toISOString(), ...withMeta('video', v.id) })),
+      ...reels.map((r) => ({ kind: 'reel' as const, id: r.id, title: r.title || 'Reel', url: r.videoUrl!, text: '', detail: `${r.durationSec}s · ${r.aspectRatio}`, inFeed: r.showInFeed !== false, createdAt: r.createdAt.toISOString(), ...withMeta('reel', r.id) })),
     ];
 
     const needle = q.q?.trim().toLowerCase();
@@ -102,5 +104,23 @@ export class ContentLibraryService {
       update: { ...(folder !== undefined ? { folder } : {}), ...(tags !== undefined ? { tags } : {}) },
     });
     return { kind, id: itemId, folder: row.folder, tags: row.tags };
+  }
+
+  /**
+   * Shows a model shot, video or reel in the shopper Feed, or takes it out. Everything is in the
+   * Feed by default; this is the brand's way to keep a render to itself. Copy never shows there.
+   */
+  async setInFeed(brandId: string, kind: string, itemId: string, show: boolean) {
+    if (kind !== 'photo' && kind !== 'video' && kind !== 'reel') throw new BadRequestException('Only model shots, videos and reels can be shown in the Feed.');
+    const where = { id: itemId, brandId };
+    const data = { showInFeed: show };
+    const { count } =
+      kind === 'photo'
+        ? await this.prisma.brandModelShot.updateMany({ where, data })
+        : kind === 'video'
+          ? await this.prisma.brandVideo.updateMany({ where, data })
+          : await this.prisma.brandReel.updateMany({ where, data });
+    if (!count) throw new NotFoundException('Item not found.');
+    return { kind, id: itemId, inFeed: show };
   }
 }

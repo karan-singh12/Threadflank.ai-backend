@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator';
 import { BrandAuthGuard, CurrentBrand } from '../auth/brand-auth.guard';
 import { AuthenticatedBrand } from '../auth/brand-jwt.strategy';
 import { ContentLibraryService, LIBRARY_KINDS } from './library.service';
@@ -19,6 +19,10 @@ class LibraryMetaDto {
   @IsOptional() @IsArray() @ArrayMaxSize(12) @IsString({ each: true }) @MaxLength(24, { each: true }) tags?: string[];
 }
 
+class LibraryFeedDto {
+  @IsBoolean() show!: boolean;
+}
+
 @ApiTags('Brand Panel — Content library')
 @ApiBearerAuth()
 @UseGuards(BrandAuthGuard)
@@ -31,6 +35,12 @@ export class ContentLibraryController {
   @ApiOperation({ summary: 'Saved copy, model shots, videos and reels in one list, with folders and tags' })
   async list(@CurrentBrand() brand: AuthenticatedBrand, @Query() q: LibraryQueryDto) {
     return { message: 'Library fetched', data: await this.library.list(brand.brandId, q) };
+  }
+
+  @Patch(':kind/:id/feed')
+  @ApiOperation({ summary: 'Show a model shot, video or reel in the shopper Feed, or take it out (all are shown by default)' })
+  async setInFeed(@CurrentBrand() brand: AuthenticatedBrand, @Param('kind') kind: string, @Param('id') id: string, @Body() dto: LibraryFeedDto) {
+    return { message: dto.show ? 'Shown in the Feed' : 'Taken out of the Feed', data: await this.library.setInFeed(brand.brandId, kind, id, dto.show) };
   }
 
   @Patch(':kind/:id')
