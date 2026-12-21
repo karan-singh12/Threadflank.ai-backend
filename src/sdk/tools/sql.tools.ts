@@ -1,13 +1,8 @@
 import { TextToSqlAgent } from '../agents/text-to-sql.agent';
 import { AgentTool } from './tool.types';
 
-/**
- * The text-to-SQL agent as a tool another agent can call.
- *
- * It answers questions about the catalog and the platform's own AI telemetry — never about a
- * person — so it is safe to hand to an agent that is already reasoning on a user's behalf: the
- * boundary is in the SQL path, not in who is asking.
- */
+// The text-to-SQL agent as a tool for other agents. It only answers about the catalog and
+// AI telemetry, never a person, so the boundary holds whoever is asking
 export function buildSqlTools(agent: TextToSqlAgent): AgentTool[] {
   return [
     {

@@ -2,13 +2,9 @@ import { Controller, Get, NotFoundException, Param, Res } from "@nestjs/common";
 import { SkipThrottle } from "@nestjs/throttler";
 import { readR2Object } from "../../../shared/storage/r2-objects";
 
-/**
- * Public read access to uploaded files in R2: GET /api/media/<folder>/<file>.
- *
- * The bucket's own URLs (`…r2.cloudflarestorage.com`) need signed requests, so the web app
- * rewrites them to this route. Keys carry an upload timestamp and never change, so responses
- * can be cached for good.
- */
+// Public read access to R2 uploads: GET /api/media/<folder>/<file>. The bucket's own URLs
+// need signed requests, so the web app rewrites them here. Keys never change, so responses
+// can be cached for good
 @SkipThrottle()
 @Controller("media")
 export class MediaController {

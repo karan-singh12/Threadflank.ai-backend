@@ -3,23 +3,18 @@ import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 
-/**
- * Fills the Discover categories and occasions lists the first time, from what already exists, so nothing
- * disappears when admins start managing them. Safe to run again: it only adds entries that are missing and
- * never changes or reorders existing ones.
- *
- *   npm run seed:taxonomy
- */
+// Fills the Discover categories and occasions from what already exists, so nothing disappears
+// once admins manage them. Safe to re-run, it only adds missing entries
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
 
 const slugOf = (v: string) => v.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-/** The Indian occasions from the product blueprint. */
+// Indian occasions from the product blueprint
 const OCCASIONS = ['Haldi', 'Mehendi', 'Sangeet', 'Shaadi', 'Reception', 'Engagement', 'Diwali', 'Navratri / Garba', 'Karva Chauth', 'Eid', 'Teej', 'Gangaur', 'Birthday', 'Office party', 'Date night'];
 
 async function main() {
-  // Categories already in use, most used first (that becomes the starting order).
+  // Categories in use, most used first, becomes the starting order
   const counts = new Map<string, { name: string; n: number }>();
   const add = (name: string | null | undefined, n: number) => {
     const clean = (name ?? '').replace(/\s+/g, ' ').trim();

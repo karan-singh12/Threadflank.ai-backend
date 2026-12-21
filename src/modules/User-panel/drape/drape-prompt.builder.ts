@@ -1,15 +1,11 @@
 import { GarmentSlot } from './dto/tryon.dto';
 import { GroupDrapeDto, GroupPosture, OutfitPieceDto, PersonSpecDto, SceneSpecDto } from './dto/group-drape.dto';
 
-/**
- * Turns the Drape form (an array of people, each with a selfie, body details and outfit pieces)
- * into Gemini prompts. Each person's image is a selfie: it gives the face only, and the body is
- * drawn from their details. Pure functions so the wording can be unit-tested.
- *
- * A group is rendered in one request (`buildOnePassGroupPrompt`) when its images fit; larger groups use two passes:
- *  1. `buildPersonPrompt`: dress each twin alone on a plain backdrop.
- *  2. `buildGroupPrompt`: compose the dressed people into one photo, posed for their relation.
- */
+// Turns the Drape form into Gemini prompts. Each person's image is a selfie for the face only,
+// the body comes from their details. Pure functions so the wording can be unit-tested.
+//
+// A group that fits in one request uses buildOnePassGroupPrompt. Larger groups take two passes:
+// buildPersonPrompt dresses each twin alone, then buildGroupPrompt composes them into one photo
 
 export type PromptJob = { prompt: string; images: string[] };
 
@@ -35,7 +31,7 @@ const SLOT_WEAR: Record<GarmentSlot, string> = {
     [GarmentSlot.JEWELRY]: 'worn naturally',
 };
 
-/** How each group posture should look in the final photo. */
+// How each group posture should look
 export const POSTURE_PROMPTS: Record<Exclude<GroupPosture, 'auto'>, string> = {
     couple:
         'They are a couple. They stand close together with their bodies angled slightly towards each other, one arm around the other\'s waist or their hands held, heads tilted in a little, with warm, affectionate, relaxed smiles. Keep it natural and tasteful, as in an engagement shoot.',
@@ -53,19 +49,15 @@ export const POSTURE_PROMPTS: Record<Exclude<GroupPosture, 'auto'>, string> = {
         'Arrange them seated on a simple bench or steps, with anyone extra standing behind. Every full outfit, including footwear, stays visible.',
 };
 
-/**
- * Face fidelity is the weakest part of full-body renders (the face is a small part of the frame),
- * so identity is spelled out feature by feature instead of a vague "match the selfie".
- */
+// The face is a small part of a full-body frame and the weakest part of the render,
+// so identity is spelled out feature by feature
 export const IDENTITY_RULE =
     'FACE IDENTITY IS THE TOP PRIORITY. Treat the selfie as a strict identity reference, not as inspiration: copy the face exactly: head and jaw shape, forehead, eyebrows, eye shape, eye colour and spacing, nose, lips, cheeks, ears, skin texture, freckles, moles, scars, facial hair and hairline. Do not beautify, smooth, slim, age or "average" the face, and never replace it with a generic model face. Render the face large enough and sharp, in natural focus, looking at the camera.';
 
 const isSelf = (p: PersonSpecDto) => p.ref === 'me' || p.relation?.toLowerCase() === 'you';
 
-/**
- * Picks the group posture. An explicit choice wins; `auto` reads the relations
- * the owner gave each circle member (Partner → couple, Parent/Child → family…).
- */
+// An explicit choice wins. auto reads the relations the owner gave each member
+// (Partner means couple, Parent or Child means family)
 export function resolvePosture(people: PersonSpecDto[], posture: GroupPosture = 'auto'): Exclude<GroupPosture, 'auto'> | null {
     if (people.length < 2) return null;
     if (posture !== 'auto') return posture;
@@ -79,7 +71,7 @@ export function resolvePosture(people: PersonSpecDto[], posture: GroupPosture = 
     return 'friends';
 }
 
-/** "a 28-year-old man, 178 cm, 72 kg, honey (#c68642) skin tone" from whatever details exist. */
+// e.g. "a 28-year-old man, 178 cm, 72 kg, honey (#c68642) skin tone", from whatever details exist
 export function describeBody(person: Pick<PersonSpecDto, 'body'>): string {
     const b = person.body ?? {};
     const gender = b.gender?.toLowerCase();
@@ -91,17 +83,15 @@ export function describeBody(person: Pick<PersonSpecDto, 'body'>): string {
     return parts.join(', ');
 }
 
-/** A dress replaces both top and bottom, so those slots are dropped when one is present. */
+// A dress replaces both top and bottom
 export function normalisePieces(pieces: OutfitPieceDto[]): OutfitPieceDto[] {
     const usable = pieces.filter((p) => p.image || p.description?.trim());
     const hasDress = usable.some((p) => p.slot === GarmentSlot.DRESS);
     return hasDress ? usable.filter((p) => p.slot !== GarmentSlot.TOP && p.slot !== GarmentSlot.BOTTOM) : usable;
 }
 
-/**
- * The setting line for the final photo. A scene photo is added to `images` (so it is numbered
- * after the people and garments); without one, the scene is described by name.
- */
+// A scene photo goes into `images` after the people and garments,
+// without one the scene is described by name
 function sceneRule(scene: SceneSpecDto | undefined, images: string[]): string {
     if (scene?.imageUrl) {
         images.push(scene.imageUrl);
@@ -114,10 +104,8 @@ function sceneRule(scene: SceneSpecDto | undefined, images: string[]): string {
     return 'Setting: a clean, softly lit photo studio.';
 }
 
-/**
- * Pass 1: dress one twin in all of their pieces. In a group this is a plain-backdrop render that
- * pass 2 composes; for a single person `scene` is given and this is the final photo, in the scene.
- */
+// Pass 1: dress one twin in all their pieces. In a group this is a plain-backdrop render
+// for pass 2, for one person `scene` is set and this is the final photo
 export function buildPersonPrompt(person: PersonSpecDto, styling?: string, scene?: SceneSpecDto): PromptJob {
     const pieces = normalisePieces(person.outfit);
     const images = [person.twinImage];
@@ -161,17 +149,14 @@ export function buildPersonPrompt(person: PersonSpecDto, styling?: string, scene
     return { prompt, images };
 }
 
-/** Every reference image a one-request group render sends: each twin, each photographed piece, and the scene. */
+// Every image a one-request group render sends: twins, photographed pieces and the scene
 export function groupImageCount(dto: GroupDrapeDto): number {
     const pieces = dto.people.reduce((n, p) => n + normalisePieces(p.outfit).filter((o) => o.image).length, 0);
     return dto.people.length + pieces + (dto.scene?.imageUrl ? 1 : 0);
 }
 
-/**
- * The whole group in one request: each person's twin followed by their own outfit pieces,
- * then the scene. The prompt lists every person (from the Drape form's array of people) with
- * the image numbers that belong to them, so each piece lands on the right person.
- */
+// The whole group in one request: each twin followed by their pieces, then the scene.
+// The prompt lists each person with their image numbers so every piece lands on the right person
 export function buildOnePassGroupPrompt(dto: GroupDrapeDto): PromptJob {
     const people = dto.people;
     const images: string[] = [];
@@ -227,10 +212,8 @@ export function buildOnePassGroupPrompt(dto: GroupDrapeDto): PromptJob {
     return { prompt, images };
 }
 
-/**
- * Pass 2: put the dressed people into one photo, posed for their relation, in the scene.
- * `dressed[i]` is the pass-1 render (or the bare twin) of `dto.people[i]`.
- */
+// Pass 2: compose the dressed people into one photo, posed for their relation.
+// dressed[i] is the pass-1 render (or bare twin) of dto.people[i]
 export function buildGroupPrompt(dto: GroupDrapeDto, dressed: string[]): PromptJob {
     const people = dto.people;
     const images = [...dressed];

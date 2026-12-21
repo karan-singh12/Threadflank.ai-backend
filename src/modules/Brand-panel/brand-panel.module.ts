@@ -74,7 +74,7 @@ import { ContentLibraryController } from './ai-studio/library.controller';
     SdkModule,
     AdminAuthModule,
     NotificationsModule,
-    // No default secret: BrandJwtStrategy always passes its own, so brand tokens never share the user secret.
+    // No default secret: BrandJwtStrategy passes its own, so brand tokens never share the user secret
     JwtModule.register({}),
   ],
   controllers: [
@@ -157,4 +157,3 @@ import { ContentLibraryController } from './ai-studio/library.controller';
   ],
 })
 export class BrandPanelModule {}
-

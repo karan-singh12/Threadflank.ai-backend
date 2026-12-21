@@ -1,7 +1,6 @@
 import {
     Body,
     Controller,
-    Header,
     Post,
     Req,
     Res,
@@ -27,26 +26,26 @@ export class DrapeController {
         private readonly events: BrandEventsService,
     ) {}
 
-    // Every generated image costs 1 credit (a video costs the admin-set amount). Credits are
-    // taken before the render and given back if it fails; responses carry the new balance.
+    // Each image costs 1 credit (a video costs the admin-set amount). Credits are taken
+    // before the render and refunded if it fails. Responses carry the new balance
 
     @Post('tryon')
     @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
     async tryon(@Req() req: any, @Body() dto: TryOnRequestDto) {
         const userId = req.user?.userId;
         const result = await this.credits.charge(userId, 1, 'DRAPE', () => this.drapeService.processTryOn(userId, dto));
-        // Only a try-on that finished (and was paid for) counts for the brand.
+        // Only a finished, paid try-on counts for the brand
         if (dto.brandProductId) void this.events.recordDrape(dto.brandProductId, userId);
         return { success: true, ...result, creditsLeft: await this.credits.balance(userId) };
     }
 
-    /** Multi-person Drape: every person's twin and outfit pieces in, one group photo out — 1 credit. */
+    // Every person's twin and pieces in, one group photo out, 1 credit
     @Post('group')
     @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
     async group(@Req() req: any, @Body() dto: GroupDrapeDto) {
         const userId = req.user?.userId;
         const result = await this.credits.charge(userId, 1, 'DRAPE', () => this.drapeService.processGroup(userId, dto));
-        // Each brand piece in a finished look counts once, however many people wear it.
+        // Each brand piece in a finished look counts once, however many people wear it
         const pieceIds = new Set(dto.people.flatMap((p) => p.outfit.map((o) => o.brandProductId).filter((id): id is string => Boolean(id))));
         for (const id of [...pieceIds].slice(0, 16)) void this.events.recordDrape(id, userId);
         return { success: true, ...result, creditsLeft: await this.credits.balance(userId) };

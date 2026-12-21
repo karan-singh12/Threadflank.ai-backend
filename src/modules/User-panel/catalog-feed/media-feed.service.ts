@@ -1,33 +1,30 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service';
 
-/** What a brand made in its AI studio, as the shopper feed shows it. */
+// A brand's AI studio output as the shopper feed shows it
 export interface FeedMediaItem {
   id: string;
-  /** reel: a stitched promo reel; clip: a motion video of one piece; shoot: a piece rendered on a model. */
+  // reel: stitched promo, clip: motion video of one piece, shoot: a piece on a model
   kind: 'reel' | 'clip' | 'shoot';
   mediaType: 'video' | 'image';
   url: string;
   poster?: string;
   aspectRatio: string;
   title: string;
-  /** On an AI model or a studio photo tool (a shoot only). */
+  // AI model or studio photo tool, shoots only
   onModel?: boolean;
   at: string;
   brand: { id: string; name: string; slug: string; logoUrl: string | null; isVerified: boolean };
-  /** The catalog piece it shows, when it is live. */
+  // The catalog piece shown, while it's live
   piece?: { id: string; title: string; price: number; image: string };
 }
 
 const BRAND = { select: { id: true, name: true, slug: true, logoUrl: true, isVerified: true } } as const;
-/** Only approved, live brands are ever shown to shoppers. */
+// Only approved live brands are shown to shoppers
 const LIVE_BRAND = { brand: { isDeleted: false, status: 'ACTIVE' } } as const;
 
-/**
- * The media half of the shopper feed: finished reels, motion clips and model shoots from live brands,
- * newest first, leaving out any the brand switched off for the Feed (showInFeed, on by default).
- * Paged by time: `before` is the previous page's `nextCursor`.
- */
+// Finished reels, clips and shoots from live brands, newest first, minus any the brand
+// hid from the Feed. Paged by time, `before` is the previous page's nextCursor
 @Injectable()
 export class MediaFeedService {
   constructor(private readonly prisma: PrismaService) {}
@@ -86,10 +83,10 @@ export class MediaFeedService {
 
     items.sort((a, b) => b.at.localeCompare(a.at));
     const page = items.slice(0, limit);
-    // Another page exists if any source had more than a page, or the merge left rows over.
+    // Another page exists if any source had more, or the merge left rows over
     const more = items.length > limit || reels.length > limit || clips.length > limit || shoots.length > limit;
 
-    // The piece each item shows, only while it is live in the brand's catalog.
+    // Only while the piece is live in the brand's catalog
     const ids = [...new Set(page.map((i) => i.garmentId).filter((v): v is string => Boolean(v)))];
     const pieces = ids.length
       ? await this.prisma.brandProduct.findMany({ where: { id: { in: ids }, status: 'PUBLISHED', ...LIVE_BRAND }, select: { id: true, title: true, price: true, images: true } })

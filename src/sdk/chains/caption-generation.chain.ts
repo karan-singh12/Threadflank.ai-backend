@@ -3,8 +3,6 @@ import { ModelRouter } from '../core/router/model-router';
 import { captionGenerationPrompt, CaptionPromptInput } from '../prompts/caption-generation.prompt';
 import { RouteOverride } from '../core/router/router.types';
 
-/** Simplest possible chain: prompt-in, router.execute, string-out. Demonstrates the
- * router picking a provider for the "caption-generation" task type. */
 @Injectable()
 export class CaptionGenerationChain {
   constructor(private readonly router: ModelRouter) {}

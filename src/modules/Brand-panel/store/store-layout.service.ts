@@ -22,16 +22,14 @@ export interface ResolvedSection {
   products?: PublicProduct[];
   drops?: Awaited<ReturnType<BrandDropsService['listPublic']>>;
   videos?: StoreVideo[];
-  /** Nothing to show right now. Shoppers never see an empty section; the brand's preview says why. */
+  // Nothing to show right now. Shoppers never see an empty section; the brand's preview says why
   empty: boolean;
 }
 
 const LIVE = { status: 'PUBLISHED' } as const;
 
-/**
- * Turns a layout into what a store page shows: real, live pieces, drops and videos. The shopper
- * store and the brand's preview both come through here, so the preview is exactly the store.
- */
+// Resolves a layout into live pieces, drops and videos. The store and the brand's preview
+// both use this, so the preview is exactly the store
 @Injectable()
 export class StoreLayoutService {
   constructor(
@@ -90,7 +88,7 @@ export class StoreLayoutService {
     return DEFAULT_TITLES[s.type];
   }
 
-  /** Finished reels and clips, either the ones the brand picked (in its order) or the newest four. */
+  // Finished reels and clips, either the ones the brand picked (in its order) or the newest four
   async videos(brandId: string, ids: string[]): Promise<StoreVideo[]> {
     const pick = ids.length ? { id: { in: ids } } : {};
     const [reels, clips] = await Promise.all([
@@ -105,7 +103,7 @@ export class StoreLayoutService {
     return all.slice(0, 4);
   }
 
-  /** One query for every piece on the page, instead of one per section. */
+  // One query for every piece on the page, instead of one per section
   private async markLiked(sections: ResolvedSection[], userId?: string) {
     if (!userId) return;
     const ids = [...new Set(sections.flatMap((s) => s.products?.map((p) => p.id) ?? []))];

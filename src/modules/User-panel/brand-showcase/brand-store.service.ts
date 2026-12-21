@@ -20,7 +20,7 @@ const LIVE = { status: 'PUBLISHED' } as const;
 export interface StoreFacets {
   categories: { name: string; count: number; cover: string }[];
   occasions: { name: string; count: number }[];
-  /** The brand's own groupings, biggest first, each with a cover picture. */
+  // The brand's own collections, biggest first, each with a cover
   collections: { name: string; count: number; cover: string }[];
   pieces: number;
   minPrice: number | null;
@@ -32,7 +32,7 @@ type Cursor = { c?: string; id: string; p?: number; f?: boolean };
 export { encodeCursor };
 export const decodeCursor = (raw: string) => decode<Cursor>(raw);
 
-/** "Everything after this piece, in this order": the keyset condition that makes deep pages as cheap as the first. */
+// Keyset condition, makes deep pages as cheap as the first
 export function afterCursor(sort: StoreSort, cur: Cursor): Prisma.BrandProductWhereInput {
   const when = cur.c ? new Date(cur.c) : undefined;
   switch (sort) {
@@ -62,11 +62,8 @@ export function orderFor(sort: StoreSort): Prisma.BrandProductOrderByWithRelatio
   }
 }
 
-/**
- * A brand's virtual store: one call for the page header, showcase and filters, and a filtered,
- * cursor-paginated feed of its pieces. Built for brands with hundreds of pieces: every query is
- * bounded by the page size, and the filter counts are cached for a minute.
- */
+// A brand's store: one call for the header, showcase and filters, plus a cursor-paginated
+// feed of pieces. Every query is bounded by page size and filter counts are cached for a minute
 @Injectable()
 export class BrandStoreService {
   private readonly facetsCache = new TtlCache<StoreFacets>(60_000, 1000);
@@ -77,10 +74,8 @@ export class BrandStoreService {
     private readonly layouts: StoreLayoutService,
   ) {}
 
-  /**
-   * A live brand by its store URL. A URL the brand has since changed still finds it (the brand keeps
-   * its last few), and the response carries the current slug so the app can switch to it.
-   */
+  // Old store URLs still resolve (the brand keeps its last few), and the response carries
+  // the current slug so the app can switch to it
   private async liveBrand(slug: string) {
     const select = { ...PUBLIC_BRAND_SELECT, createdAt: true, gstin: true, gstVerifiedAt: true, storeLayout: true } as const;
     const live = { isDeleted: false, status: 'ACTIVE' as const };
@@ -91,7 +86,7 @@ export class BrandStoreService {
     return brand;
   }
 
-  /** Marks which of these pieces the signed-in shopper has liked. */
+  // Marks which pieces the signed-in shopper has liked
   private async withViewer(rows: Parameters<typeof toPublicProduct>[0][], userId?: string): Promise<PublicProduct[]> {
     const products = rows.map(toPublicProduct);
     if (!userId || products.length === 0) return products;
@@ -133,7 +128,7 @@ export class BrandStoreService {
     });
   }
 
-  /** Everything the top of a store page needs, in one request. */
+  // Everything the top of a store page needs, in one request
   async store(slug: string, userId?: string) {
     const brand = await this.liveBrand(slug);
     const [facets, featured, newest, drops] = await Promise.all([
@@ -143,11 +138,11 @@ export class BrandStoreService {
       this.drops.listPublic(brand.id, userId),
     ]);
 
-    // The brand's own arrangement, when it has published one. Empty sections are left out for shoppers.
+    // The brand's own layout when published, empty sections are hidden from shoppers
     const published = readLayout(brand.storeLayout);
     const layout = published ? await this.layouts.resolve(brand.id, published, { userId }) : null;
 
-    // No featured pieces yet: the showcase shows what is newest, and says so.
+    // No featured pieces yet, so show the newest and say so
     const isFallback = featured.length === 0;
     const [showcase, newIn] = await Promise.all([this.withViewer(isFallback ? newest.slice(0, 6) : featured, userId), this.withViewer(newest, userId)]);
     const social = publicSocialLinks(brand.socialLinks);
@@ -165,7 +160,7 @@ export class BrandStoreService {
         category: brand.category ?? '',
         isVerified: brand.isVerified,
         gstRegistered: Boolean(brand.gstin),
-        /** Staff checked the GSTIN on the GST portal. */
+        // Staff checked the GSTIN on the GST portal
         gstVerified: Boolean(brand.gstin && brand.gstVerifiedAt),
         websiteUrl: brand.websiteUrl || text(social.website),
         themeAccent: text(social.themeAccent),
@@ -180,12 +175,12 @@ export class BrandStoreService {
       showcase: { pieces: showcase, isFallback },
       newIn,
       drops,
-      /** Null until the brand publishes a layout in the Store Builder; the app then shows its default page. */
+      // Null until the brand publishes a layout, the app then shows its default page
       layout: layout ? { sections: layout.sections.filter((x) => !x.empty), coverVideo: layout.coverVideo ?? null } : null,
     };
   }
 
-  /** One page of a brand's live pieces: filtered, sorted, and reached by cursor so page 40 costs the same as page 1. */
+  // Cursor-paged, so page 40 costs the same as page 1
   async catalog(slug: string, q: StoreCatalogQueryDto, userId?: string) {
     const brand = await this.liveBrand(slug);
     const limit = Math.min(q.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
@@ -203,7 +198,7 @@ export class BrandStoreService {
     const page: Prisma.BrandProductWhereInput = q.cursor ? { AND: [where, afterCursor(sort, decodeCursor(q.cursor))] } : where;
     const [rows, total] = await Promise.all([
       this.prisma.brandProduct.findMany({ where: page, orderBy: orderFor(sort), take: limit + 1, include: WITH_COUNTS }),
-      // The total is only worked out for the first page; later pages are about "more", not "how many".
+      // The total is only counted for the first page
       q.cursor ? Promise.resolve(null) : this.prisma.brandProduct.count({ where }),
     ]);
 
@@ -211,7 +206,7 @@ export class BrandStoreService {
     const last = pageRows[pageRows.length - 1];
     const nextCursor = more && last ? encodeCursor({ id: last.id, c: last.createdAt.toISOString(), p: last.price, f: last.featured }) : null;
 
-    // The row carries fields that are for this service only; shoppers get the public ones.
+    // Shoppers only get the public fields
     const { gstin: _gstin, createdAt: _created, storeLayout: _layout, ...pub } = brand;
     void _gstin;
     void _created;

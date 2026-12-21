@@ -4,15 +4,12 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { StoreLayoutService } from './store-layout.service';
 import { defaultLayout, normaliseLayout, readLayout, slugProblem, toSlug, type StoreLayout } from './store-layout';
 
-/** Where shoppers reach a store. Set USER_APP_URL in each environment; production is the default. */
+// Where shoppers reach a store. Set USER_APP_URL in each environment; production is the default
 export const userAppUrl = () => (process.env.USER_APP_URL?.trim() || 'https://threadflank.com').replace(/\/+$/, '');
 
 const KEEP_OLD_SLUGS = 5;
 
-/**
- * The brand's own side of the Store Builder. Edits go to a draft; shoppers keep seeing the
- * published layout until the brand presses Publish, and Discard throws the draft away.
- */
+// Edits go to a draft. Shoppers see the published layout until Publish, Discard drops the draft
 @Injectable()
 export class StoreBuilderService {
   constructor(
@@ -29,7 +26,7 @@ export class StoreBuilderService {
     return b;
   }
 
-  /** Everything the builder opens with. The draft falls back to the published layout, then to the default. */
+  // Everything the builder opens with. The draft falls back to the published layout, then to the default
   async get(brandId: string) {
     const b = await this.brand(brandId);
     const published = readLayout(b.storeLayout);
@@ -68,7 +65,7 @@ export class StoreBuilderService {
     return this.get(brandId);
   }
 
-  /** Makes the draft what shoppers see. Publishing with no draft publishes the default layout the first time. */
+  // Makes the draft live. With no draft, the first publish uses the default layout
   async publish(brandId: string) {
     const b = await this.brand(brandId);
     const draft = readLayout(b.storeDraft);
@@ -88,7 +85,7 @@ export class StoreBuilderService {
     return this.get(brandId);
   }
 
-  /** The draft (with hidden sections, marked) or the published layout, resolved exactly as shoppers would get it. */
+  // The draft (hidden sections marked) or the published layout, resolved as shoppers would get it
   async preview(brandId: string, which: 'draft' | 'published') {
     const b = await this.brand(brandId);
     const published = readLayout(b.storeLayout);
@@ -96,10 +93,7 @@ export class StoreBuilderService {
     return this.layouts.resolve(brandId, layout, { includeHidden: which === 'draft' });
   }
 
-  /**
-   * Changes the store's URL. The old one keeps working (it is remembered for redirects), up to the
-   * last five, so links a brand already shared don't break.
-   */
+  // The last five old URLs keep redirecting, so shared links don't break
   async changeSlug(brandId: string, raw: string) {
     const slug = toSlug(raw);
     const problem = slugProblem(slug);

@@ -1,15 +1,12 @@
-// Structure of decoded JWT payload
 export interface JwtPayload {
-  userId: string; // Database ID (cuid)
-  /** User's email address */
+  userId: string; // cuid
   email: string;
-  /** User's role: "USER" | "ADMIN" */
+  // "USER" | "ADMIN"
   role: string;
-  username?: string; // Optional username
-  iat?: number;      // Standard JWT issued-at timestamp
-  exp?: number;      // Standard JWT expiry timestamp
+  username?: string;
+  iat?: number;
+  exp?: number;
 }
 
-// req.user typing after AuthGuard attaches the payload
+// req.user after AuthGuard
 export type AuthenticatedUser = JwtPayload;
-

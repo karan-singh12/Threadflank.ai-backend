@@ -1,19 +1,15 @@
-/**
- * The monthly ranking formula from the platform blueprint (section 5):
- *   Score = Drapes x4 + Saves x3 + Shares x3 + Click-outs x2 + Views x0.1 + New launches x5
- * reset on the 1st of every month (India time), adjusted for catalog size so a big catalog can't
- * win on quantity alone. Paid placement never enters it: nothing here reads auctions or slots.
- */
+// Monthly ranking: Drapes x4 + Saves x3 + Shares x3 + Click-outs x2 + Views x0.1 + Launches x5.
+// Resets on the 1st (IST) and is adjusted for catalog size. Paid placement never enters it
 
 export const WEIGHTS = { drapes: 4, saves: 3, shares: 3, clicks: 2, views: 0.1, launches: 5 } as const;
 export type Part = keyof typeof WEIGHTS;
 
-/** Catalogs larger than this have their score scaled by sqrt(this / live pieces). */
+// Catalogs larger than this have their score scaled by sqrt(this / live pieces)
 export const CATALOG_ALLOWANCE = 50;
 
 const IST_MS = 330 * 60_000;
 
-/** "2026-11": the month a moment falls in, in India time. */
+// "2026-11": the month a moment falls in, in India time
 export function monthKey(at: Date = new Date()): string {
   const ist = new Date(at.getTime() + IST_MS);
   return `${ist.getUTCFullYear()}-${String(ist.getUTCMonth() + 1).padStart(2, '0')}`;
@@ -23,7 +19,7 @@ export function isMonthKey(v: string): boolean {
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
 }
 
-/** The month's span as UTC instants: from 00:00 IST on the 1st to 00:00 IST on the next 1st. */
+// The month's span as UTC instants: from 00:00 IST on the 1st to 00:00 IST on the next 1st
 export function monthRange(key: string): { start: Date; end: Date } {
   const [y, m] = key.split('-').map(Number);
   return { start: new Date(Date.UTC(y, m - 1, 1) - IST_MS), end: new Date(Date.UTC(y, m, 1) - IST_MS) };
@@ -34,13 +30,13 @@ export function previousMonth(key: string): string {
   return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
 }
 
-/** How far through the month a moment is, 0 to 1. */
+// How far through the month a moment is, 0 to 1
 export function monthProgress(key: string, at: Date = new Date()): number {
   const { start, end } = monthRange(key);
   return Math.max(0, Math.min(1, (at.getTime() - start.getTime()) / (end.getTime() - start.getTime())));
 }
 
-/** Points earned per action (already de-duplicated and weighted for trust), plus launches and catalog size. */
+// Points per action (de-duplicated and trust-weighted), plus launches and catalog size
 export interface Activity {
   drapes: number;
   saves: number;
@@ -54,7 +50,7 @@ export interface Activity {
 export interface Breakdown {
   parts: Record<Part, { count: number; points: number }>;
   raw: number;
-  /** 1 for catalogs up to CATALOG_ALLOWANCE live pieces; below 1 for bigger ones. */
+  // 1 for catalogs up to CATALOG_ALLOWANCE live pieces; below 1 for bigger ones
   catalogFactor: number;
   livePieces: number;
   score: number;
@@ -82,10 +78,7 @@ export interface Standing {
   breakdown: Breakdown;
 }
 
-/**
- * Ranks by score, highest first. Equal scores share a rank (1, 2, 2, 4) and a brand with no score
- * this month isn't ranked at all.
- */
+// Equal scores share a rank (1, 2, 2, 4). Brands with no score this month aren't ranked
 export function rankAll(rows: { brandId: string; breakdown: Breakdown }[]): Standing[] {
   const scored = rows.filter((r) => r.breakdown.score > 0).sort((a, b) => b.breakdown.score - a.breakdown.score || a.brandId.localeCompare(b.brandId));
   const out: Standing[] = [];
@@ -97,7 +90,7 @@ export function rankAll(rows: { brandId: string; breakdown: Breakdown }[]): Stan
   return out;
 }
 
-/** How many more points lift the brand one place. Null at #1, or when it isn't ranked yet. */
+// How many more points lift the brand one place. Null at #1, or when it isn't ranked yet
 export function nextRankGap(standings: Standing[], brandId: string): { rank: number; pointsNeeded: number } | null {
   const me = standings.find((s) => s.brandId === brandId);
   if (!me || me.rank === 1) return null;
@@ -106,10 +99,7 @@ export function nextRankGap(standings: Standing[], brandId: string): { rank: num
   return { rank: above.rank, pointsNeeded: round(above.score - me.score + 0.1) };
 }
 
-/**
- * What would move the score most, in the brand's terms. Ordered by likely impact; the panel shows
- * the first few.
- */
+// What would move the score most, likeliest impact first
 export function rankingTips(b: Breakdown, ctx: { upcomingLaunch: boolean; photosNeedingWork: number; noBuyLink: number }): string[] {
   const tips: string[] = [];
   if (b.parts.launches.count === 0 && !ctx.upcomingLaunch) tips.push(`Schedule a launch this month: each new launch adds ${WEIGHTS.launches} points, and its waitlist brings shoppers back.`);

@@ -2,7 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { BrandAccountRole } from '@prisma/client';
 
-/** Decoded brand JWT. Shaped unlike the user (`userId`) and admin (`adminUserId`) payloads. */
+// Decoded brand JWT. Shaped unlike the user (`userId`) and admin (`adminUserId`) payloads
 export interface BrandJwtPayload {
   brandAccountId: string;
   brandId: string;
@@ -30,10 +30,7 @@ function secret(name: string, devFallback: string): string {
   return devFallback;
 }
 
-/**
- * Signs and verifies brand JWTs with their own secrets, so a brand token can never
- * be produced from, or mistaken for, a user or admin token (same approach as AdminJwtStrategy).
- */
+// Own secrets, so a brand token can never be made from or mistaken for a user or admin token
 @Injectable()
 export class BrandJwtStrategy {
   private readonly accessSecret = secret('BRAND_JWT_SECRET', 'dev-only-brand-access-secret-change-me');

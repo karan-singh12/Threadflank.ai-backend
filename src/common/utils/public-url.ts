@@ -1,10 +1,7 @@
 import { isIP } from 'net';
 
-/**
- * True for a public https URL. Blocks the server from being pointed at itself or the private network
- * (localhost, 10/8, 172.16/12, 192.168/16, link-local and cloud metadata, carrier-grade NAT, IPv6
- * loopback/ULA/link-local, *.internal). Used wherever a URL from outside makes the server fetch something.
- */
+// True only for a public https URL, so outside input can never point the server at itself,
+// the private network or cloud metadata. Use it wherever a user-supplied URL is fetched
 export function isPublicHttpsUrl(raw: string): boolean {
   let u: URL;
   try {
@@ -25,10 +22,7 @@ export function isPublicHttpsUrl(raw: string): boolean {
   return true;
 }
 
-/**
- * fetch() that follows at most `maxRedirects` redirects itself, checking every hop with
- * isPublicHttpsUrl, so a public URL can't bounce the server onto a private address.
- */
+// Follows redirects itself and checks every hop, so a public URL can't bounce to a private address
 export async function fetchPublic(url: string, init: RequestInit & { maxRedirects?: number } = {}): Promise<Response> {
   let current = url;
   for (let hop = 0; hop <= (init.maxRedirects ?? 3); hop++) {

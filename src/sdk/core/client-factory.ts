@@ -7,7 +7,7 @@ import { PROVIDER_NAMES, ProviderName } from './router/router.types';
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 
-/** The env var holding each provider's API key. A provider without one is skipped by the router. */
+// A provider without its API key is skipped by the router
 export const PROVIDER_KEY_ENV: Record<ProviderName, string> = {
   gemini: 'GEMINI_API_KEY',
   claude: 'ANTHROPIC_API_KEY',
@@ -16,7 +16,6 @@ export const PROVIDER_KEY_ENV: Record<ProviderName, string> = {
   openai: 'OPENAI_API_KEY',
 };
 
-/** Thrown when a provider is asked for but its API key isn't set. */
 export class ProviderNotConfiguredError extends Error {
   constructor(public readonly provider: ProviderName) {
     super(`${PROVIDER_KEY_ENV[provider]} is not configured`);
@@ -24,13 +23,13 @@ export class ProviderNotConfiguredError extends Error {
   }
 }
 
-/** Groq's OpenAI-compatible API lives under /openai/v1; GROQ_API_BASE_URL may be the bare host. */
+// Groq's OpenAI-compatible API lives under /openai/v1, GROQ_API_BASE_URL may be the bare host
 function groqBaseUrl() {
   const base = (process.env.GROQ_API_BASE_URL || 'https://api.groq.com').replace(/\/+$/, '');
   return base.endsWith('/openai/v1') ? base : `${base}/openai/v1`;
 }
 
-/** Constructs and memoizes provider adapter instances from env config. */
+// Builds provider adapters from env config and reuses them
 @Injectable()
 export class ClientFactory {
   private readonly instances = new Map<ProviderName, LLMProvider>();

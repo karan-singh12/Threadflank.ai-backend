@@ -1,7 +1,6 @@
 import { ToolDefinition, ToolCall } from './provider.types';
 
-/** Converts our generic ToolDefinition into the OpenAI-function-call shape that every
- * LangChain chat model's bindTools() understands and normalizes internally. */
+// Our ToolDefinition in the OpenAI function shape that every LangChain bindTools() accepts
 export function toBindableTools(tools: ToolDefinition[] | undefined) {
   if (!tools || tools.length === 0) return undefined;
   return tools.map((t) => ({
@@ -14,7 +13,6 @@ export function toBindableTools(tools: ToolDefinition[] | undefined) {
   }));
 }
 
-/** Normalizes a LangChain AIMessage's `.tool_calls` array into our ToolCall shape. */
 export function normalizeToolCalls(rawToolCalls: any[] | undefined): ToolCall[] | undefined {
   if (!rawToolCalls || rawToolCalls.length === 0) return undefined;
   return rawToolCalls.map((call, index) => ({
@@ -24,8 +22,7 @@ export function normalizeToolCalls(rawToolCalls: any[] | undefined): ToolCall[] 
   }));
 }
 
-/** Normalizes an AIMessage's `.content`, which LangChain may return as a string or a
- * content-block array (some providers return multi-part content). */
+// Some providers return content as an array of blocks instead of a string
 export function normalizeContent(content: unknown): string {
   if (typeof content === 'string') return content;
   if (Array.isArray(content)) {

@@ -1,4 +1,4 @@
-/** Provider-agnostic message/response shapes. No LangChain or vendor types leak past this file. */
+// Provider-neutral shapes, no LangChain or vendor types leak past this file
 
 export type ChatRole = 'system' | 'user' | 'assistant';
 
@@ -10,7 +10,7 @@ export interface ChatMessage {
 export interface ToolDefinition {
   name: string;
   description: string;
-  /** JSON-schema-shaped parameter description (zod schemas are converted internally per-provider). */
+  // JSON-schema-shaped, zod schemas are converted per provider
   parameters: Record<string, unknown>;
 }
 

@@ -87,7 +87,7 @@ describe('BrandPostsService', () => {
     });
   });
 
-  // ─── Discover engagement ────────────────────────────────────────────────
+  // Discover engagement
 
   const published = {
     id: 'p1',

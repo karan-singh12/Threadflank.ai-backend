@@ -8,17 +8,9 @@ import { buildPaginationMeta } from '../../../common/dto/pagination-query.dto';
 import { AuditLogService } from '../../../shared/audit/audit-log.service';
 import { AuthenticatedAdmin } from '../../../common/interfaces/admin-jwt-payload.interface';
 
-/**
- * Admin-panel read/suspend view over the EXISTING `User` table — reads via
- * PrismaService.user directly (no schema change to User needed for reads).
- *
- * IMPORTANT: suspend()/unsuspend() only write a UserSuspension audit record.
- * They do NOT block the suspended user from logging in — wiring that into
- * auth.service.ts#login is outside this task's scope (auth/ is off-limits),
- * so this is a visibility + audit-trail feature today, not an enforcement
- * mechanism. Flagged explicitly to the caller via the suspend()/unsuspend()
- * response — do not assume suspended users are actually locked out.
- */
+// Admin view of end-user accounts.
+// Note: suspend() and unsuspend() only record a UserSuspension, they don't block login yet.
+// The response says so, don't assume suspended users are locked out
 @Injectable()
 export class AdminUsersService {
   constructor(

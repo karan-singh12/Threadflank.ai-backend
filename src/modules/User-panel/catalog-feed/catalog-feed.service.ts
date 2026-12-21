@@ -11,7 +11,7 @@ import { LOW_STOCK_AT } from '../../Brand-panel/catalog/catalog-variants';
 type CommentRow = { id: string; productId: string; userId: string; content: string; createdAt: Date; brandReply?: string | null };
 type CommentAuthor = { id: string; username: string; avatar: string | null };
 
-/** What the feed needs per piece: its brand, counts and the two newest comments. */
+// What the feed needs per piece: brand, counts and the two newest comments
 const FEED_INCLUDE = {
   brand: { select: { id: true, name: true, slug: true, logoUrl: true, isVerified: true } },
   _count: { select: { likes: true, comments: true } },
@@ -19,22 +19,22 @@ const FEED_INCLUDE = {
   variants: { orderBy: { sortOrder: 'asc' as const } },
 } satisfies Prisma.BrandProductInclude;
 
-/** Only live pieces of approved brands are ever shown to shoppers. */
+// Only live pieces of approved brands are shown to shoppers
 const LIVE = { status: 'PUBLISHED', brand: { isDeleted: false, status: 'ACTIVE' } } as const satisfies Prisma.BrandProductWhereInput;
 
 const withAuthor = (c: CommentRow, authors: Map<string, CommentAuthor>) => ({
   id: c.id,
-  // Kept as "postId" so the existing app code keeps working: it is the piece's id.
+  // Still called postId so existing app code works, it is the piece id
   postId: c.productId,
   userId: c.userId,
   content: c.content,
-  /** The brand's answer, when it has replied. */
+  // The brand's reply, if any
   brandReply: c.brandReply ?? null,
   createdAt: c.createdAt,
   user: authors.get(c.userId) ?? { id: c.userId, username: 'member', avatar: null },
 });
 
-/** A saved look needs an occasion; map the piece's category onto the look occasions. */
+// A saved look needs an occasion, so map the piece category onto one
 function occasionFor(category?: string | null) {
   const c = (category ?? '').toLowerCase();
   if (c.includes('formal')) return 'formal';
@@ -42,15 +42,13 @@ function occasionFor(category?: string | null) {
   return 'casual';
 }
 
-/** A stock count is shared with shoppers only when it is low ("Only 2 left"); healthy stock stays the brand's business. */
+// Stock is only shown when it's low ("Only 2 left")
 const shownCount = (n: number) => (n > 0 && n <= LOW_STOCK_AT ? n : null);
 
 type VariantRow = { id: string; size: string; color: string; colorHex: string | null; price: number | null; stock: number };
 
-/**
- * The variant chips the app already knows how to show. A piece with real variants shows them, each with
- * its own stock; otherwise its sizes and colours are combined, all sharing the piece's stock.
- */
+// Variant chips: real variants each with their own stock, otherwise sizes and colours
+// combined, sharing the piece's stock
 function variantsOf(p: { id: string; title: string; price: number; stock: number; sizes: string[]; colors: string[]; images: string[]; variants?: VariantRow[] }) {
   if (p.variants?.length) {
     return p.variants.slice(0, 48).map((v) => ({
@@ -79,15 +77,15 @@ function variantsOf(p: { id: string; title: string; price: number; stock: number
   return out;
 }
 
-/** Offset pages are only for older clients: past this many rows the request must use a cursor. */
+// Offset pages are for older clients only, past this they must use a cursor
 const MAX_OFFSET_ROWS = 1000;
 
 type FeedCursor = { id: string; p: string | null };
 
-/** Newest first. Rows with no publish time (very old imports) come last, in id order. */
+// Newest first. Very old imports without a publish time come last, in id order
 const FEED_ORDER: Prisma.BrandProductOrderByWithRelationInput[] = [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }];
 
-/** "Everything after this piece" in feed order. */
+// Everything after this piece, in feed order
 export function afterFeedCursor(cur: FeedCursor): Prisma.BrandProductWhereInput {
   if (cur.p === null) return { publishedAt: null, id: { lt: cur.id } };
   const when = new Date(cur.p);
@@ -96,11 +94,8 @@ export function afterFeedCursor(cur: FeedCursor): Prisma.BrandProductWhereInput 
 
 type FeedRow = Prisma.BrandProductGetPayload<{ include: typeof FEED_INCLUDE }>;
 
-/**
- * The Discover / Trending feed and its engagement (likes, saves, shares, comments), served from the catalog.
- * It answers in the shape the app already reads from /brand-posts, so a piece in the catalog IS a post:
- * one place for brands to manage it, one feed for shoppers.
- */
+// The Discover feed and its engagement, served from the catalog in the shape the app reads
+// from /brand-posts. A catalog piece is a post, so brands manage it in one place
 @Injectable()
 export class CatalogFeedService {
   constructor(
@@ -129,7 +124,7 @@ export class CatalogFeedService {
       sizeChart: p.sizeChart ?? null,
       fitNotes: p.fitNotes ?? null,
       fabric: p.fabric ?? null,
-      // The Buy button goes through /brands/products/:id/go so the brand sees the click.
+      // Buy goes through /brands/products/:id/go so the brand sees the click
       productId: p.id,
       hasBuyLink: p.buyUrl.trim().length > 0,
       likesCount: _count.likes,
@@ -151,7 +146,7 @@ export class CatalogFeedService {
     return (r: FeedRow) => ({
       likedByMe: liked.has(r.id),
       savedByMe: saved.has(r.images[0] ?? ''),
-      // Fetched newest-first; shown oldest-first like a thread.
+      // Fetched newest first, shown oldest first like a thread
       latestComments: r.comments.map((c) => withAuthor(c, authors)).reverse(),
     });
   }
@@ -164,7 +159,7 @@ export class CatalogFeedService {
     const term = filter.q?.trim();
     if (term) where.OR = [{ title: { contains: term, mode: 'insensitive' } }, { description: { contains: term, mode: 'insensitive' } }];
 
-    // Older clients ask for a page number: keep answering them, with a ceiling.
+    // Older clients send a page number, still answered up to a limit
     if (filter.page && !filter.cursor) {
       if (filter.page * limit > MAX_OFFSET_ROWS) throw new BadRequestException('That page is too far down. Use the cursor from the previous page instead.');
       const [rows, total] = await Promise.all([
@@ -178,7 +173,7 @@ export class CatalogFeedService {
     const page = filter.cursor ? { AND: [where, afterFeedCursor(decodeCursor<FeedCursor>(filter.cursor))] } : where;
     const [rows, total] = await Promise.all([
       this.prisma.brandProduct.findMany({ where: page, take: limit + 1, orderBy: FEED_ORDER, include: FEED_INCLUDE }),
-      // The total costs a full count, so it is only worked out for the first page.
+      // The total needs a full count, so only the first page gets it
       filter.cursor ? Promise.resolve(null) : this.prisma.brandProduct.count({ where }),
     ]);
     const { page: pageRows, more } = sliceByLimit(rows, limit);
@@ -188,7 +183,7 @@ export class CatalogFeedService {
     return { posts: pageRows.map((r) => this.shape(r, eng(r))), meta: { limit, total, nextCursor, hasMore: more } };
   }
 
-  /** One live piece; an id from an old post link still resolves to the piece that replaced the post. */
+  // An id from an old post link still resolves to the piece that replaced it
   async findOnePublic(id: string, userId?: string, actor?: string) {
     const row =
       (await this.prisma.brandProduct.findFirst({ where: { id, ...LIVE }, include: FEED_INCLUDE })) ??
@@ -213,7 +208,7 @@ export class CatalogFeedService {
     if (existing) {
       await this.prisma.brandProductLike.delete({ where: { productId_userId: { productId, userId } } });
     } else {
-      // A double tap can race two creates; the unique (productId, userId) index makes the second a no-op.
+      // A double tap can race two creates, the unique (productId, userId) index makes the second a no-op
       await this.prisma.brandProductLike.createMany({ data: [{ productId, userId }], skipDuplicates: true });
     }
     return { liked: !existing, likesCount: await this.prisma.brandProductLike.count({ where: { productId } }) };
@@ -226,7 +221,7 @@ export class CatalogFeedService {
     return { sharesCount: row.sharesCount };
   }
 
-  /** Bookmarking saves the piece to the user's Saved looks, matched by image, so saving again removes it. */
+  // Saves the piece to Saved looks, matched by image, so saving again removes it
   async toggleSave(id: string, userId: string) {
     const p = await this.findLive(id);
     const image = p.images[0];
@@ -244,7 +239,7 @@ export class CatalogFeedService {
     return { saved: true, lookId: look.id };
   }
 
-  /** Public author fields only: comments are visible to everyone, so emails are never exposed. */
+  // Comments are public, so only public author fields, never emails
   private async authorsById(userIds: string[]): Promise<Map<string, CommentAuthor>> {
     if (userIds.length === 0) return new Map();
     const users = await this.prisma.user.findMany({ where: { id: { in: [...new Set(userIds)] } }, select: { id: true, username: true, email: true, avatar: true } });
@@ -264,7 +259,6 @@ export class CatalogFeedService {
     return withAuthor(comment, await this.authorsById([userId]));
   }
 
-  /** Users can remove their own comments. */
   async deleteComment(id: string, commentId: string, userId: string) {
     const { id: productId } = await this.findLive(id);
     const comment = await this.prisma.brandProductComment.findFirst({ where: { id: commentId, productId } });

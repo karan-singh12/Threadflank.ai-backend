@@ -7,14 +7,14 @@ import { ContentLibraryService, LIBRARY_KINDS } from './library.service';
 
 class LibraryQueryDto {
   @IsOptional() @IsIn(LIBRARY_KINDS) kind?: string;
-  /** A folder name, or "__none" for items not in a folder. */
+  // A folder name, or "__none" for items without one
   @IsOptional() @IsString() @MaxLength(40) folder?: string;
   @IsOptional() @IsString() @MaxLength(24) tag?: string;
   @IsOptional() @IsString() @MaxLength(100) q?: string;
 }
 
 class LibraryMetaDto {
-  /** null takes the item out of its folder. */
+  // null takes the item out of its folder
   @IsOptional() @ValidateIf((_o, v) => v !== null) @IsString() @MaxLength(40) folder?: string | null;
   @IsOptional() @IsArray() @ArrayMaxSize(12) @IsString({ each: true }) @MaxLength(24, { each: true }) tags?: string[];
 }
@@ -26,7 +26,7 @@ class LibraryFeedDto {
 @ApiTags('Brand Panel — Content library')
 @ApiBearerAuth()
 @UseGuards(BrandAuthGuard)
-// Not /library: that path already serves the saved-copy list (brand-ai-studio.controller.ts).
+// Not /library, that already serves the saved-copy list
 @Controller('brand/ai-studio/assets')
 export class ContentLibraryController {
   constructor(private readonly library: ContentLibraryService) {}

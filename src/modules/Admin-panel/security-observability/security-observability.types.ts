@@ -34,7 +34,7 @@ export interface BannedIp {
   category: ThreatCategory | "MANUAL";
   bannedAt: string;
   expiresAt: string;
-  /** How many times this IP has been banned (drives escalating ban length). */
+  // Number of bans so far, drives the escalating ban length
   offenses: number;
   blockedRequests: number;
 }
@@ -66,4 +66,3 @@ export interface IncomingRequestTelemetry {
   query?: any;
   body?: any;
 }
-

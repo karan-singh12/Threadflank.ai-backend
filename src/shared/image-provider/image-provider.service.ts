@@ -19,10 +19,7 @@ export class ImageProviderService {
         private readonly geminiProvider: GeminiImageProvider,
     ) {}
 
-    /**
-     * Determines the order of providers to try based on IMAGE_ENGINES env var.
-     * Default order: ['replicate', 'gemini']
-     */
+    // Order comes from IMAGE_ENGINES, default replicate then gemini
     private getEngineOrder(): ('replicate' | 'gemini')[] {
         const envOrder = process.env.IMAGE_ENGINES?.split(',')
             .map((s) => s.trim().toLowerCase())
@@ -35,28 +32,19 @@ export class ImageProviderService {
         return ['replicate', 'gemini'];
     }
 
-    /**
-     * Maps engine name to provider instance.
-     */
     private getProvider(engine: 'replicate' | 'gemini'): ImageProvider {
         return engine === 'gemini' ? this.geminiProvider : this.replicateProvider;
     }
 
-    /**
-     * Whether any image engine has its credentials in this environment — optionally narrowed to the
-     * engines a particular job can use. Callers ask before charging for a render, so a brand is told
-     * "not connected" instead of being billed for a request that cannot leave the building.
-     */
+    // Callers check this before charging for a render, so a brand sees "not connected"
+    // instead of paying for a request that can't run
     hasEngine(engines?: ('replicate' | 'gemini')[]): boolean {
         return this.getEngineOrder().some(
             (engine) => this.getProvider(engine).isConfigured() && (!engines || engines.includes(engine)),
         );
     }
 
-    /**
-     * Generates an image using the first available provider, automatically
-     * falling back to secondary providers if the primary encounters quota/rate limits or failure.
-     */
+    // Tries each engine in order and falls back on quota, rate limit or failure
     async generate(job: ImageJob): Promise<ImageResult> {
         const order = this.getEngineOrder();
         const configuredEngines = order.filter(

@@ -4,19 +4,15 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import * as bcrypt from 'bcryptjs';
 
-/**
- * Scale-test data: many brands, each with a few hundred pieces grouped into collections.
- * It exists to check the brand panel, the brands directory and Discover at realistic size.
- *
- *   npm run seed:scale                         1000 brands, 200-500 pieces each
- *   npm run seed:scale -- --brands=50          a smaller run
- *   npm run seed:scale -- --min=200 --max=500  pieces per brand
- *   npm run seed:scale -- --reset              remove every scale-* brand (and its pieces) first
- *
- * Everything it creates has a slug starting "scale-" and a login scale-<n>@threadflank.test, so it can be
- * removed with --reset and never mixes with real brands. It refuses to run against a remote database
- * unless SEED_SCALE_ALLOW_REMOTE=true, so it cannot flood the live data by accident.
- */
+// Scale-test data: many brands with a few hundred pieces each, to check the panels at realistic size
+//
+//   npm run seed:scale                         1000 brands, 200-500 pieces each
+//   npm run seed:scale -- --brands=50          a smaller run
+//   npm run seed:scale -- --min=200 --max=500  pieces per brand
+//   npm run seed:scale -- --reset              remove every scale-* brand first
+//
+// Everything it creates uses a "scale-" slug so --reset can remove it. It refuses a remote
+// database unless SEED_SCALE_ALLOW_REMOTE=true
 
 const arg = (name: string, fallback: number) => {
   const hit = process.argv.find((a) => a.startsWith(`--${name}=`));
@@ -40,7 +36,7 @@ if (!isLocal && process.env.SEED_SCALE_ALLOW_REMOTE !== 'true') {
 const pool = new Pool({ connectionString: url });
 const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
 
-// A tiny seeded generator so two runs produce the same catalogue.
+// Seeded generator so two runs produce the same catalogue
 let state = 20260213;
 const rnd = () => {
   state = (state * 1664525 + 1013904223) % 4294967296;

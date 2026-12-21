@@ -2,7 +2,7 @@ import { Controller, Get, Post, Body, HttpCode, HttpStatus, Query, UseGuards } f
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { BrandAnalyticsService, DEFAULT_PERIOD_DAYS } from './brand-analytics.service';
 
-/** 7, 30 or 90 days; anything else falls back to 30. */
+// 7, 30 or 90 days; anything else falls back to 30
 const periodOf = (v?: string) => ([7, 30, 90].includes(Number(v)) ? Number(v) : DEFAULT_PERIOD_DAYS);
 import { TrackClickDto } from '../dto/brand-common.dto';
 import { BrandAuthGuard, CurrentBrand } from '../auth/brand-auth.guard';

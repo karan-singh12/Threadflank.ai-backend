@@ -4,17 +4,17 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { TtlCache } from '../../../common/cache/ttl-cache';
 
 const DAY = 86_400_000;
-/** Audience buckets smaller than this are folded into "Other", so no small group can be singled out. */
+// Audience buckets smaller than this are folded into "Other", so no small group can be singled out
 export const MIN_BUCKET = 5;
-/** Below this many engaged shoppers the audience section isn't shown at all. */
+// Below this many engaged shoppers the audience section isn't shown at all
 export const MIN_AUDIENCE = 20;
-/** A wardrobe gap or search term needs this many occurrences to be shown. */
+// A wardrobe gap or search term needs this many occurrences to be shown
 const MIN_COUNT = 3;
 
 const growth = (now: number, before: number) => (before > 0 ? Math.round(((now - before) / before) * 100) : null);
 const titleCase = (v: string) => v.replace(/\S+/g, (w) => w[0].toUpperCase() + w.slice(1).toLowerCase());
 
-/** Folds buckets under MIN_BUCKET into "Other" and returns shares in percent. */
+// Folds buckets under MIN_BUCKET into "Other" and returns shares in percent
 export function anonymise(counts: Map<string, number>, total: number) {
   const out: { label: string; share: number }[] = [];
   let other = 0;
@@ -35,24 +35,21 @@ export function ageBucket(age: number | null): string {
   return '45+';
 }
 
-/** "Jaipur, Rajasthan" and "jaipur" both count as Jaipur. */
+// "Jaipur, Rajasthan" and "jaipur" both count as Jaipur
 export const cityOf = (location: string | null) => {
   const c = (location ?? '').split(',')[0].trim();
   return c ? titleCase(c.slice(0, 40)) : 'Not shared';
 };
 
-/**
- * The Insights tab beyond the basics (blueprint 3.7). Everything about shoppers is aggregate: no
- * names, photos or wardrobes, small groups folded away, and platform-wide trends cached so they cost
- * one query per ten minutes, not per brand.
- */
+// Everything about shoppers is aggregate: no names, photos or wardrobes, and small groups are
+// folded away. Platform-wide trends are cached so they cost one query per ten minutes
 @Injectable()
 export class BrandInsightsService {
   private readonly platform = new TtlCache<unknown>(10 * 60_000, 20);
 
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Each piece's try-ons against its buy clicks, most tried-on first. */
+  // Each piece's try-ons against its buy clicks, most tried-on first
   async conversion(brandId: string, days: number) {
     const since = new Date(Date.now() - days * DAY);
     const rows = await this.prisma.$queryRaw<{ productId: string; drapes: number; clicks: number; views: number }[]>(Prisma.sql`
@@ -70,7 +67,7 @@ export class BrandInsightsService {
     });
   }
 
-  /** Platform-wide: which occasions shoppers are trying pieces on for, this week against last, with price and colour. */
+  // Platform-wide occasions shoppers try pieces on for, this week against last, with price and colour
   occasionDemand() {
     return this.platform.get('occasions', async () => {
       const now = Date.now();
@@ -110,7 +107,7 @@ export class BrandInsightsService {
     });
   }
 
-  /** What shoppers' wardrobes are missing for each occasion, from the planner (anonymous). */
+  // What shoppers' wardrobes are missing for each occasion, from the planner (anonymous)
   wardrobeGaps() {
     return this.platform.get('gaps', async () => {
       const rows = await this.prisma.plannerGap.groupBy({ by: ['occasion', 'item'], where: { createdAt: { gte: new Date(Date.now() - 30 * DAY) } }, _count: { _all: true }, orderBy: { _count: { item: 'desc' } }, take: 40 });
@@ -118,7 +115,7 @@ export class BrandInsightsService {
     });
   }
 
-  /** Platform-wide colours and categories shoppers try on, this week against last. */
+  // Platform-wide colours and categories shoppers try on, this week against last
   trends() {
     return this.platform.get('trends', async () => {
       const now = Date.now();
@@ -146,10 +143,7 @@ export class BrandInsightsService {
     });
   }
 
-  /**
-   * Who engages with the brand, in aggregate: city, age group and gender of shoppers who tried on,
-   * saved or shared its pieces, or followed it, in the last 90 days.
-   */
+  // City, age group and gender of shoppers who engaged in the last 90 days, aggregate only
   async audience(brandId: string) {
     const since = new Date(Date.now() - 90 * DAY);
     const [events, follows] = await Promise.all([
@@ -172,7 +166,7 @@ export class BrandInsightsService {
     return { enough: true as const, total: users.length, cities: anonymise(city, users.length).slice(0, 8), ages: anonymise(age, users.length), genders: anonymise(gender, users.length) };
   }
 
-  /** The brand's try-ons per live piece in each of its categories, against the average of other brands in that category. */
+  // Try-ons per live piece in each category, against other brands' average in that category
   async benchmark(brandId: string) {
     const since = new Date(Date.now() - 30 * DAY);
     const rows = await this.prisma.$queryRaw<{ category: string; mine: boolean; drapes: number; pieces: number }[]>(Prisma.sql`
@@ -194,7 +188,7 @@ export class BrandInsightsService {
       .sort((a, b) => b.pieces - a.pieces);
   }
 
-  /** What shoppers searched for before opening the store. */
+  // What shoppers searched for before opening the store
   async searchTerms(brandId: string, days: number) {
     const rows = await this.prisma.brandEvent.groupBy({
       by: ['query'],

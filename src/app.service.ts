@@ -2,6 +2,14 @@ import { Injectable, Optional } from "@nestjs/common";
 import { PrismaService } from "./prisma/prisma.service";
 import { RedisService } from "./cache/redis.service";
 
+type ConnectionStatus = "connected" | "disconnected";
+
+interface DependencyCheck {
+  status: ConnectionStatus;
+  latencyMs: number;
+  error?: string;
+}
+
 export interface SystemHealth {
   status: "ok" | "degraded" | "error";
   service: string;
@@ -15,18 +23,12 @@ export interface SystemHealth {
     heapUsed: string;
   };
   checks: {
-    database: {
-      status: "connected" | "disconnected";
-      latencyMs: number;
-      error?: string;
-    };
-    redis: {
-      status: "connected" | "disconnected";
-      latencyMs: number;
-      error?: string;
-    };
+    database: DependencyCheck;
+    redis: DependencyCheck;
   };
 }
+
+const SERVICE_NAME = "Threadflank API";
 
 @Injectable()
 export class AppService {
@@ -35,64 +37,19 @@ export class AppService {
     @Optional() private readonly redisService?: RedisService,
   ) {}
 
-  private formatBytes(bytes: number): string {
-    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-  }
-
   async getHealthStatus(): Promise<SystemHealth> {
     const mem = process.memoryUsage();
+    const database = await this.checkDatabase();
+    const redis = await this.checkRedis();
 
-    // Check Database connectivity & latency
-    let dbStatus: "connected" | "disconnected" = "disconnected";
-    let dbLatencyMs = 0;
-    let dbError: string | undefined;
-
-    const dbStart = Date.now();
-    try {
-      await this.prisma.$queryRaw`SELECT 1`;
-      dbStatus = "connected";
-      dbLatencyMs = Date.now() - dbStart;
-    } catch (err: any) {
-      dbStatus = "disconnected";
-      dbLatencyMs = Date.now() - dbStart;
-      dbError = err?.message || "Database ping failed";
-    }
-
-    // Check Redis connectivity & latency
-    let redisStatus: "connected" | "disconnected" = "disconnected";
-    let redisLatencyMs = 0;
-    let redisError: string | undefined;
-
-    const redisStart = Date.now();
-    try {
-      if (this.redisService) {
-        const client = this.redisService.getClient();
-        const pingPromise = client.ping();
-        const timeoutPromise = new Promise<never>((_, reject) =>
-          setTimeout(() => reject(new Error("Redis ping timeout (1s)")), 1000),
-        );
-        await Promise.race([pingPromise, timeoutPromise]);
-        redisStatus = "connected";
-        redisLatencyMs = Date.now() - redisStart;
-      } else {
-        redisError = "RedisService not initialized";
-      }
-    } catch (err: any) {
-      redisStatus = "disconnected";
-      redisLatencyMs = Date.now() - redisStart;
-      redisError = err?.message || "Redis ping failed";
-    }
-
-    let overallStatus: "ok" | "degraded" | "error" = "ok";
-    if (dbStatus !== "connected") {
-      overallStatus = "error";
-    } else if (redisStatus !== "connected") {
-      overallStatus = "degraded";
-    }
+    // Without the database nothing works, without Redis we only lose caching and realtime fan-out
+    let status: SystemHealth["status"] = "ok";
+    if (database.status !== "connected") status = "error";
+    else if (redis.status !== "connected") status = "degraded";
 
     return {
-      status: overallStatus,
-      service: "Threadflank API",
+      status,
+      service: SERVICE_NAME,
       version: process.env.API_VERSION || "1.0.0",
       environment: process.env.NODE_ENV || "development",
       timestamp: new Date().toISOString(),
@@ -102,50 +59,72 @@ export class AppService {
         heapTotal: this.formatBytes(mem.heapTotal),
         heapUsed: this.formatBytes(mem.heapUsed),
       },
-      checks: {
-        database: {
-          status: dbStatus,
-          latencyMs: dbLatencyMs,
-          ...(dbError ? { error: dbError } : {}),
-        },
-        redis: {
-          status: redisStatus,
-          latencyMs: redisLatencyMs,
-          ...(redisError ? { error: redisError } : {}),
-        },
-      },
+      checks: { database, redis },
     };
   }
 
   getLivenessStatus() {
     return {
       status: "alive",
-      service: "Threadflank API",
+      service: SERVICE_NAME,
       timestamp: new Date().toISOString(),
       uptimeSeconds: Math.floor(process.uptime()),
     };
   }
 
   async getReadinessStatus() {
-    const dbStart = Date.now();
+    const database = await this.checkDatabase();
+    const ready = database.status === "connected";
+
+    return {
+      ready,
+      service: SERVICE_NAME,
+      database: database.status,
+      latencyMs: database.latencyMs,
+      ...(ready ? {} : { error: database.error || "Database unreachable" }),
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  private async checkDatabase(): Promise<DependencyCheck> {
+    const start = Date.now();
+
     try {
       await this.prisma.$queryRaw`SELECT 1`;
-      return {
-        ready: true,
-        service: "Threadflank API",
-        database: "connected",
-        latencyMs: Date.now() - dbStart,
-        timestamp: new Date().toISOString(),
-      };
+      return { status: "connected", latencyMs: Date.now() - start };
     } catch (err: any) {
       return {
-        ready: false,
-        service: "Threadflank API",
-        database: "disconnected",
-        latencyMs: Date.now() - dbStart,
-        error: err?.message || "Database unreachable",
-        timestamp: new Date().toISOString(),
+        status: "disconnected",
+        latencyMs: Date.now() - start,
+        error: err?.message || "Database ping failed",
       };
     }
+  }
+
+  private async checkRedis(): Promise<DependencyCheck> {
+    if (!this.redisService) {
+      return { status: "disconnected", latencyMs: 0, error: "RedisService not initialized" };
+    }
+
+    const start = Date.now();
+
+    try {
+      const timeout = new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error("Redis ping timeout (1s)")), 1000),
+      );
+      await Promise.race([this.redisService.getClient().ping(), timeout]);
+
+      return { status: "connected", latencyMs: Date.now() - start };
+    } catch (err: any) {
+      return {
+        status: "disconnected",
+        latencyMs: Date.now() - start,
+        error: err?.message || "Redis ping failed",
+      };
+    }
+  }
+
+  private formatBytes(bytes: number): string {
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   }
 }

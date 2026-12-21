@@ -1,8 +1,7 @@
 import { PrismaService } from '../../prisma/prisma.service';
 import { AgentTool } from './tool.types';
 
-/** Read-only tools the occasion-planner agent uses to reason over the
- * user's EXISTING WardrobeItem/Look data (never writes). */
+// Read-only tools over the user's wardrobe items and looks
 export function buildWardrobeTools(prisma: PrismaService): AgentTool[] {
   return [
     {

@@ -1,22 +1,19 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { createHash } from 'crypto';
 
-/** Where the person sits in the image, as fractions of width/height (for the floor shadow). */
+// Where the person sits, as fractions of width and height (for the floor shadow)
 export type SubjectBox = { x: number; y: number; w: number; h: number };
 export type Cutout = { png: Buffer; box: SubjectBox | null };
 
 type Segmenter = (image: unknown) => Promise<unknown>;
 
-// Safe runtime dynamic import helper that bypasses TypeScript compile-time module resolution
+// Real import() that TypeScript can't rewrite to require(), and the package stays optional
 const dynamicImport = async (moduleName: string): Promise<any> => {
     return new Function('m', 'return import(m)')(moduleName);
 };
 
-/**
- * Removes the studio backdrop from a twin or render so the person can stand
- * directly in a Drape scene. Runs MODNet (Apache-2.0, ~6.6 MB at 8-bit) through
- * transformers.js on the server: no API key, no per-image cost.
- */
+// Removes the studio backdrop so the person can stand in a Drape scene. Runs MODNet
+// (~6.6 MB) through transformers.js on the server, no API key or per-image cost
 @Injectable()
 export class CutoutService {
     private readonly logger = new Logger(CutoutService.name);
@@ -35,7 +32,7 @@ export class CutoutService {
         return this.segmenterPromise;
     }
 
-    /** Bounding box of pixels that are at least half opaque. */
+    // Bounding box of pixels that are at least half opaque
     private subjectBox(rgba: Uint8Array | Uint8ClampedArray, width: number, height: number): SubjectBox | null {
         let minX = width;
         let minY = height;
@@ -63,10 +60,7 @@ export class CutoutService {
         };
     }
 
-    /**
-     * Removes background from input image buffer and returns PNG cutout with subject box.
-     * Gracefully falls back to original input buffer if optional ML modules are not present.
-     */
+    // Returns a PNG cutout and the subject box, or the original image if the ML packages aren't installed
     async removeBackground(input: Buffer): Promise<Cutout> {
         const key = createHash('sha1').update(input).digest('hex');
         const hit = this.cache.get(key);

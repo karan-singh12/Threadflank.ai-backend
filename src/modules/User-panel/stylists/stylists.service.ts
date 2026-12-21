@@ -25,7 +25,7 @@ export class StylistsService {
     private readonly audit: AuditLogService,
   ) {}
 
-  // ─── End users ─────────────────────────────────────────────────────────────
+  // Shoppers
 
   async mine(userId: string) {
     return this.prisma.stylistProfile.findUnique({ where: { userId } });
@@ -44,7 +44,7 @@ export class StylistsService {
       specialties: Array.isArray(input.specialties) ? input.specialties.map((s) => String(s).slice(0, 30)).slice(0, 10) : undefined,
       portfolioUrl: text(input.portfolioUrl, 300),
     };
-    // Editing a verified profile keeps the badge; a rejected one goes back into the queue.
+    // Editing a verified profile keeps the badge, a rejected one goes back into the queue
     const status = existing?.status === StylistVerificationStatus.VERIFIED ? StylistVerificationStatus.VERIFIED : StylistVerificationStatus.PENDING;
     return this.prisma.stylistProfile.upsert({
       where: { userId },
@@ -59,7 +59,7 @@ export class StylistsService {
     return profile;
   }
 
-  /** Looks whose owners asked for a stylist's opinion. */
+  // Looks whose owners asked for a stylist's opinion
   async queue(userId: string) {
     await this.verified(userId);
     const looks = await this.prisma.look.findMany({
@@ -78,7 +78,7 @@ export class StylistsService {
     }));
   }
 
-  /** Readable by the look's owner and by verified stylists. */
+  // The look's owner and verified stylists can read it
   async comments(userId: string, lookId: string) {
     const look = await this.prisma.look.findUnique({ where: { id: lookId } });
     if (!look) throw new NotFoundException("Look not found");
@@ -120,7 +120,7 @@ export class StylistsService {
     return { deleted: true };
   }
 
-  // ─── Admin panel ───────────────────────────────────────────────────────────
+  // Admin panel
 
   async adminList(filter: { status?: string; page?: number; limit?: number; search?: string }) {
     const page = Math.max(1, Number(filter.page) || 1);

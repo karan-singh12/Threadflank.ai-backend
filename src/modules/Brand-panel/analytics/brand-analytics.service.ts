@@ -4,14 +4,14 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { TrackClickDto } from '../dto/brand-common.dto';
 import { BrandCatalogService } from '../catalog/brand-catalog.service';
 
-/** `changePct` is null when the period before had nothing to compare with. */
+// `changePct` is null when the period before had nothing to compare with
 export interface MetricDto {
   total: number;
   changePct: number | null;
 }
 
 export interface MetricSummaryDto {
-  /** How many days these numbers cover; the change compares with the same number of days before. */
+  // How many days these numbers cover; the change compares with the same number of days before
   periodDays: number;
   storeViews: MetricDto;
   totalDrapes: MetricDto;
@@ -19,7 +19,7 @@ export interface MetricSummaryDto {
   shares: MetricDto;
   clickOuts: MetricDto;
   conversionRate: MetricDto;
-  /** Shoppers who followed the brand in the period. */
+  // Shoppers who followed the brand in the period
   newFollowers: MetricDto;
 }
 
@@ -54,11 +54,8 @@ export class BrandAnalyticsService {
     return { events, widget: { sessions, successful } };
   }
 
-  /**
-   * What shoppers did with this brand in the last `days` days, against the same length before.
-   * Views are store and piece views plus try-on widget sessions on the brand's own site; try-ons
-   * are try-ons of its pieces on Threadflank plus successful widget sessions.
-   */
+  // The last `days` days against the same length before. Views include widget sessions on the
+  // brand's site, try-ons include successful widget sessions
   async getOverview(brandId: string, days = DEFAULT_PERIOD_DAYS): Promise<MetricSummaryDto> {
     const now = Date.now();
     const cut = new Date(now - days * DAY);
@@ -83,7 +80,7 @@ export class BrandAnalyticsService {
     };
   }
 
-  /** One row per day for the last `days` days (days with nothing are filled with zeros), for charts. */
+  // One row per day for the last `days` days (days with nothing are filled with zeros), for charts
   async getSeries(brandId: string, days = DEFAULT_PERIOD_DAYS) {
     // Days are UTC days everywhere (the query buckets in UTC and the labels are UTC dates), so they line up.
     const start = new Date(Date.now() - (days - 1) * DAY);
@@ -101,7 +98,7 @@ export class BrandAnalyticsService {
     return [...byDay.entries()].map(([date, c]) => ({ date, views: c.STORE_VIEW + c.PRODUCT_VIEW, drapes: c.DRAPE, saves: c.SAVE, shares: c.SHARE, clicks: c.CLICK }));
   }
 
-  /** The pieces shoppers reached for most in the last `days` days, for each kind of action. */
+  // The pieces shoppers reached for most in the last `days` days, for each kind of action
   async getTopPieces(brandId: string, days = DEFAULT_PERIOD_DAYS, limit = 5) {
     const since = new Date(Date.now() - days * DAY);
     const rows = await this.prisma.brandEvent.groupBy({
@@ -134,7 +131,7 @@ export class BrandAnalyticsService {
     });
   }
 
-  /** What shoppers did, grouped by the category of the piece, for the last `days` days. */
+  // What shoppers did, grouped by the category of the piece, for the last `days` days
   async getCategories(brandId: string, days = DEFAULT_PERIOD_DAYS) {
     const since = new Date(Date.now() - days * DAY);
     const rows = await this.prisma.$queryRaw<{ category: string | null; type: string; n: bigint }[]>`

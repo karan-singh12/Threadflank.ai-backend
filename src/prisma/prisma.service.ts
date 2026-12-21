@@ -32,9 +32,9 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   async onModuleInit() {
     try {
       await this.$connect();
-      console.log("Prisma successfully connected to PostgreSQL database.");
+      console.log("[prisma] Connected to PostgreSQL");
     } catch (err: any) {
-      console.warn("Prisma connection warning: Database server might be offline.", err.message);
+      console.warn("[prisma] Could not connect, the database may be offline:", err.message);
     }
   }
 

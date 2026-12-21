@@ -1,8 +1,5 @@
-/**
- * Brand.socialLinks is a grab-bag: links the brand shows shoppers, but also private account data
- * (work email, AI credit balance, rank score, the admin's verification decision). Anything sent to a
- * shopper goes through this allow-list, so a new private key can never leak by default.
- */
+// Brand.socialLinks also holds private data (work email, credits, rank score, verification).
+// Everything sent to shoppers goes through this allow-list, so a new private key never leaks by default
 const PUBLIC_KEYS = [
   'instagram',
   'facebook',
@@ -29,7 +26,7 @@ export function publicSocialLinks(value: unknown): Record<string, unknown> {
   return out;
 }
 
-/** The fields of a Brand a shopper may see. Use as `select` and pass the result through toPublicBrand. */
+// Use as `select`, then pass the result through toPublicBrand
 export const PUBLIC_BRAND_SELECT = {
   id: true,
   name: true,

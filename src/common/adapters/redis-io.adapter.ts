@@ -10,7 +10,7 @@ export class RedisIoAdapter extends IoAdapter {
     const host = process.env.REDIS_HOST || "127.0.0.1";
     const port = parseInt(process.env.REDIS_PORT, 10) || 6379;
 
-    // Create a fast-failing check client to verify connection without blocking startup
+    // Fast-failing probe so startup never blocks on an offline Redis
     const checkClient = new Redis({
       host,
       port,
@@ -21,8 +21,7 @@ export class RedisIoAdapter extends IoAdapter {
 
     try {
       await checkClient.ping();
-      
-      // Redis is online! Create the real pub/sub clients
+
       const pubClient = new Redis({
         host,
         port,
@@ -34,7 +33,7 @@ export class RedisIoAdapter extends IoAdapter {
       subClient.on("error", () => {});
 
       this.adapterConstructor = createAdapter(pubClient, subClient);
-      console.log(`[WS] Horizontal cluster: Socket.IO connected to Redis on ${host}:${port}`);
+      console.log(`[ws] Socket.IO using Redis at ${host}:${port}`);
       return true;
     } catch (err) {
       console.warn(`[WS] Redis offline: falling back to single-instance in-memory adapter.`, err instanceof Error ? err.message : String(err));

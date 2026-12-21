@@ -1,13 +1,7 @@
-import { Body, Controller, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { AdminRole } from '@prisma/client';
 import { AuthGuard } from '../../../common/guards/auth.guard';
-import { AdminAuthGuard } from '../../Admin-panel/admin-auth/guards/admin-auth.guard';
-import { AdminRolesGuard } from '../../Admin-panel/admin-auth/guards/admin-roles.guard';
-import { AdminRoles } from '../../../common/decorators/admin-roles.decorator';
-import { CurrentAdmin } from '../../../common/decorators/current-admin.decorator';
-import { AuthenticatedAdmin } from '../../../common/interfaces/admin-jwt-payload.interface';
-import { AiObservabilityService, type EvalInput, type ExternalUsageInput, type LogFilter } from '../../Admin-panel/ai-observability/ai-observability.service';
+import { AiObservabilityService, type ExternalUsageInput } from '../../Admin-panel/ai-observability/ai-observability.service';
 
 @ApiTags('AI usage')
 @ApiBearerAuth()

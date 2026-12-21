@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator';
 
-/** One size/colour row. Checked again in the service (duplicates, row numbers in messages). */
+// One size/colour row. Checked again in the service (duplicates, row numbers in messages)
 export class VariantDto {
   @ApiPropertyOptional({ example: 'M' }) @IsOptional() @IsString() @MaxLength(40) size?: string;
   @ApiPropertyOptional({ example: 'Emerald' }) @IsOptional() @IsString() @MaxLength(40) color?: string;

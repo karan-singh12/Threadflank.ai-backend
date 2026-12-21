@@ -24,10 +24,7 @@ const whole = (v: unknown) => {
   return n;
 };
 
-/**
- * Size/colour/stock rows for the products tagged in a brand post, so the
- * Discover feed can show real availability next to "Try on your twin".
- */
+// Size, colour and stock for the products tagged in a post, so Discover can show real availability
 @Injectable()
 export class BrandProductVariantsService {
   constructor(
@@ -56,7 +53,7 @@ export class BrandProductVariantsService {
       ...(input.colorHex !== undefined ? { colorHex: text(input.colorHex, 9) } : {}),
       ...(input.price !== undefined ? { price: whole(input.price) } : {}),
       ...(stockCount !== undefined ? { stockCount } : {}),
-      // A stock count of 0 always means out of stock.
+      // A stock count of 0 always means out of stock
       ...(input.inStock !== undefined || stockCount !== undefined ? { inStock: stockCount === 0 ? false : input.inStock ?? true } : {}),
       ...(input.productUrl !== undefined ? { productUrl: text(input.productUrl, 500) } : {}),
       ...(input.imageUrl !== undefined ? { imageUrl: text(input.imageUrl, 500) } : {}),

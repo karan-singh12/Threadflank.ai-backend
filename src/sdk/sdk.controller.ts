@@ -7,12 +7,7 @@ import { WardrobeCombosRequestDto } from './dto/wardrobe-combos-request.dto';
 import { AuthGuard } from '../common/guards/auth.guard';
 import { MESSAGES } from '../common/constants/messages.constant';
 
-/**
- * Thin demo/production surface for the GenAI SDK, guarded by the EXISTING
- * end-user AuthGuard (these are end-user-facing features — Occasion Planner
- * is PRD §4.4). Other backend modules call SdkService directly via DI instead
- * of going through HTTP.
- */
+// HTTP surface for end-user AI features. Other modules call SdkService directly
 @ApiTags('GenAI SDK')
 @ApiBearerAuth()
 @Controller('sdk')

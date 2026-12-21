@@ -40,7 +40,7 @@ export class BrandAuthService {
     @Optional() private readonly rankings?: RankingService,
   ) {}
 
-  /** The shape the brand panel reads. Values with no data source yet are 0/empty, not invented. */
+  // The shape the brand panel reads. Values with no data source yet are 0/empty, not invented
   toProfile(brand: Brand) {
     const social = (brand.socialLinks as Record<string, any> | null) ?? {};
     return {
@@ -51,7 +51,7 @@ export class BrandAuthService {
       banner: social.banner ?? '',
       story: brand.description ?? '',
       verified: brand.isVerified,
-      /** PENDING = email-verified brand awaiting admin approval; hidden from shoppers until ACTIVE. */
+      // PENDING = email-verified brand awaiting admin approval; hidden from shoppers until ACTIVE
       status: brand.status,
       themeAccent: social.themeAccent ?? '#6342f0',
       announcementText: social.announcementText ?? '',
@@ -77,10 +77,7 @@ export class BrandAuthService {
     return this.withLiveNumbers(this.toProfile(brand));
   }
 
-  /**
-   * Followers and this month's rank are worked out live; toProfile alone leaves them at zero.
-   * A ranking hiccup never fails the profile: the numbers just stay at zero for that response.
-   */
+  // Followers and rank are computed live. A ranking error never fails the profile, they just stay 0
   async withLiveNumbers<T extends ReturnType<BrandAuthService['toProfile']>>(profile: T): Promise<T> {
     const [followersCount, standing] = await Promise.all([
       this.prisma.brandFollow.count({ where: { brandId: profile.id } }).catch(() => 0),
@@ -205,7 +202,7 @@ export class BrandAuthService {
     return { account: this.accountView(account), brand: await this.getProfile(brandId) };
   }
 
-  // ─── Emailed links: verify email, reset password ───────────────────────────
+  // Emailed links: verify email, reset password
 
   private async createToken(brandAccountId: string, purpose: BrandAuthTokenPurpose, ttlMs: number) {
     const raw = randomBytes(32).toString('hex');
@@ -282,7 +279,7 @@ export class BrandAuthService {
     ]);
   }
 
-  /** Best effort: tell the team a brand applied. Set ADMIN_NOTIFY_EMAIL (comma-separated) to turn it on. */
+  // Best effort: tell the team a brand applied. Set ADMIN_NOTIFY_EMAIL (comma-separated) to turn it on
   private notifyStaffOfApplication(brandName: string, workEmail: string) {
     const to = (process.env.ADMIN_NOTIFY_EMAIL ?? '').split(',').map((e) => e.trim()).filter(Boolean);
     for (const address of to) {
@@ -292,7 +289,7 @@ export class BrandAuthService {
     }
   }
 
-  // ─── Signed-in account: change password ────────────────────────────────────
+  // Signed-in account: change password
 
   async changePassword(brandAccountId: string, currentPassword: string, newPassword: string) {
     const account = await this.prisma.brandAccount.findUnique({ where: { id: brandAccountId } });
@@ -307,7 +304,7 @@ export class BrandAuthService {
     ]);
   }
 
-  // ─── Team: the owner invites teammates ─────────────────────────────────────
+  // Team: the owner invites teammates
 
   private async requireOwner(brandAccountId: string, brandId: string) {
     const me = await this.prisma.brandAccount.findUnique({ where: { id: brandAccountId } });
@@ -332,10 +329,8 @@ export class BrandAuthService {
     });
   }
 
-  /**
-   * Staff give a brand that has no login yet (one added in the admin panel before the brand panel
-   * existed) its owner account. The owner sets their own password from the emailed link.
-   */
+  // Creates the owner account for a brand that has no login yet.
+  // The owner sets their own password from the emailed link
   async inviteOwner(brandId: string, input: { email: string; name: string }, inviterName = 'The Threadflank team') {
     const brand = await this.prisma.brand.findFirst({ where: { id: brandId, isDeleted: false } });
     if (!brand) throw new NotFoundException('Brand not found.');
@@ -371,7 +366,7 @@ export class BrandAuthService {
     await this.sendInvite(member, brand.name, owner.name);
   }
 
-  /** Changes a teammate's role. Their sessions are ended so the new role applies the next time they sign in. */
+  // Changes a teammate's role. Their sessions are ended so the new role applies the next time they sign in
   async setMemberRole(brandAccountId: string, brandId: string, memberId: string, role: AssignableRole) {
     await this.requireOwner(brandAccountId, brandId);
     const member = await this.prisma.brandAccount.findFirst({ where: { id: memberId, brandId } });

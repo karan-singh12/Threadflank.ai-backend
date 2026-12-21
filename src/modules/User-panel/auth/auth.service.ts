@@ -77,13 +77,12 @@ export class AuthService {
         username: username || null,
         role:     assignedRole,
         avatar:   avatar || null,
-        emailVerified: false, // must click the emailed link before logging in
+        emailVerified: false, // must open the emailed link before logging in
       },
     });
 
     await this.sendVerificationEmail(user);
 
-    // Account requires verification through the link sent by email
     return {
       message: MESSAGES.auth.verificationSent,
       data: {
@@ -151,12 +150,12 @@ export class AuthService {
     };
   }
 
-  // ─── Password reset (new — does not touch signup/login above) ────────────
+  // Password reset
 
   async forgotPassword(dto: ForgotPasswordDto): Promise<void> {
     const user = await this.prisma.user.findUnique({ where: { email: dto.email.toLowerCase() } });
 
-    // Always resolve the same way to prevent account enumeration, but log for dev visibility.
+    // Same response whether or not the account exists, so it can't be used to find emails
     if (!user) {
       this.logger.warn('AuthService', `Forgot password requested for non-existent email: ${dto.email}`);
       return;
@@ -174,8 +173,8 @@ export class AuthService {
     const baseResetUrl = (process.env.USER_PASSWORD_RESET_URL || 'http://localhost:3000/reset-password').replace(/\/+$/, '');
     const resetUrl = `${baseResetUrl}/${rawToken}`;
 
-    // Sent in the background so slow mail servers don't hold up responses.
-    // Both real delivery via Brevo/SMTP and dev console logging are ensured.
+    // Sent in the background so a slow mail server doesn't hold up the response.
+    // The link is also logged in development
     this.mailer
       .send({
         to: user.email,
@@ -209,7 +208,7 @@ export class AuthService {
     ]);
   }
 
-  // ─── Email verification ───────────────────────────
+  // Email verification
 
   private async sendVerificationEmail(user: { id: string; email: string; username: string | null }): Promise<void> {
     const rawToken = randomBytes(32).toString('hex');
@@ -224,7 +223,6 @@ export class AuthService {
     const baseVerifyUrl = (process.env.USER_EMAIL_VERIFY_URL || 'http://localhost:3000/verify-email').replace(/\/+$/, '');
     const verifyUrl = `${baseVerifyUrl}/${rawToken}`;
 
-    // Sent via Brevo HTTP API
     this.mailer
       .send({
         to: user.email,
@@ -255,7 +253,7 @@ export class AuthService {
   async resendVerification(_email: string): Promise<void> {
     const user = await this.prisma.user.findUnique({ where: { email: _email.toLowerCase() } });
 
-    // Same silent outcome for unknown or already-verified emails, so this can't be used to probe accounts.
+    // Same silent outcome for unknown or verified emails, so this can't be used to probe accounts
     if (!user || user.emailVerified) return;
 
     await this.sendVerificationEmail(user);

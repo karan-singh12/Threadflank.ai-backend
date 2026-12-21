@@ -12,11 +12,7 @@ import { MESSAGES } from '../../../common/constants/messages.constant';
 import { AdminRole } from '@prisma/client';
 import { AuthenticatedAdmin } from '../../../common/interfaces/admin-jwt-payload.interface';
 
-/**
- * Admin-panel read/suspend view of end-user accounts. Deliberately separate
- * from the existing `/admin/users` (role-toggle) surface — see
- * admin-users.service.ts for why suspend() does not (yet) block login.
- */
+// Read and suspend end-user accounts. Separate from the older /admin/users role toggle
 @ApiTags('Admin Panel — Users')
 @ApiBearerAuth()
 @Controller('admin-panel/users')

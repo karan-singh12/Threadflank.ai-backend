@@ -36,7 +36,7 @@ export class LooksService {
         name: data.name,
         occasion: data.occasion,
         image: data.image,
-        pieces: data.pieces, // Prisma will serialize array automatically for JSON field
+        pieces: data.pieces,
         gradient: data.gradient || null,
         liked: false,
         poseVariants: data.poseVariants ? (cleanPoses(data.poseVariants) as any) : undefined,
@@ -80,7 +80,7 @@ export class LooksService {
     return this.prisma.look.update({ where: { id }, data: patch as any });
   }
 
-  /** Puts the look in (or takes it out of) the verified stylists' review queue. */
+  // Adds the look to, or removes it from, the stylists' review queue
   async setReviewRequest(id: string, userId: string, requested: boolean) {
     await this.owned(id, userId);
     return this.prisma.look.update({

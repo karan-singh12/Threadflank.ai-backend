@@ -16,11 +16,7 @@ import { WardrobeCombosInput } from './prompts/wardrobe-combos.prompt';
 import { RouteOverride } from './core/router/router.types';
 import { AiRequestLoggerService, AiRequestLogInput } from './logging/ai-request-logger.service';
 
-/**
- * Single public facade for GenAI capability. Every other module in the app
- * (BrandPostsService, the CMS module, sdk.controller.ts, ...) imports SdkModule
- * and calls SdkService — never a LangChain class or provider SDK directly.
- */
+// The single entry point for AI features. Modules call this, never LangChain or a provider SDK
 @Injectable()
 export class SdkService {
   constructor(
@@ -39,7 +35,7 @@ export class SdkService {
     return this.captionChain.run(input, opts);
   }
 
-  /** Several editable copy options for a brand (descriptions, captions, announcements, email, SEO). */
+  // Editable copy options for a brand (descriptions, captions, announcements, email, SEO)
   generateBrandContent(input: BrandContentInput, opts: { override?: RouteOverride; requestedBy?: string } = {}): Promise<string[]> {
     return this.brandContentChain.run(input, opts);
   }
@@ -52,12 +48,8 @@ export class SdkService {
     return this.combosAgent.run(userId, input);
   }
 
-  /**
-   * A plain-English question about the catalog and the platform's own AI telemetry, answered by
-   * generating SQL and running it read-only. The reachable tables are fixed in sql-schema.ts and
-   * exclude everything personal, so this is safe to put behind an admin screen but must never be
-   * widened to "ask anything about the database".
-   */
+  // Answers a plain-English question with read-only SQL. Reachable tables are fixed in sql-schema.ts
+  // and exclude everything personal. Never widen it to the whole database
   askPlatformData(question: string, opts: { requestedBy?: string } = {}): Promise<SqlAnswer> {
     return this.textToSqlAgent.run(question, opts);
   }
@@ -74,7 +66,7 @@ export class SdkService {
     return this.embedPipeline.remove(sourceType, sourceId, namespace);
   }
 
-  /** Records an AI call made outside the router (e.g. Replicate image/video models run by the web app). */
+  // Records an AI call made outside the router, e.g. Replicate models run by the web app
   logExternalCall(input: AiRequestLogInput): Promise<void> {
     return this.requestLogger.log(input);
   }

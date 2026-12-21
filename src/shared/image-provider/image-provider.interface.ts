@@ -1,42 +1,25 @@
-/**
- * Shared image generation interface used by DrapeModule and TwinModule.
- *
- * Both modules inject ImageProviderService which implements the Replicate-primary
- * → Gemini-fallback chain in one place.
- */
+// Shared image generation contract for Drape and Twin. Both use ImageProviderService,
+// which owns the engine fallback chain
 
 export type AspectRatio = '3:4' | '1:1' | '4:3' | '9:16' | '16:9';
 
 export interface ImageJob {
-    /**
-     * Instruction for the provider. For multi-image models refer to inputs as
-     * "image 1", "image 2", etc.
-     */
+    // For multi-image models, refer to inputs as "image 1", "image 2" and so on
     prompt: string;
 
-    /**
-     * Reference images as data URIs (data:image/...;base64,...) or public HTTPS
-     * URLs, in the order the prompt names them.
-     */
+    // Data URIs or public https URLs, in the order the prompt names them
     images?: string[];
 
     aspectRatio?: AspectRatio;
 
-    /**
-     * Restricts which engines may run this job. Multi-image jobs (try-on with several
-     * garments, group composition) need an engine that reads every reference image,
-     * so they pass ['gemini'] instead of falling back to a text-only model.
-     */
+    // Limits which engines may run the job. Multi-image jobs pass ['gemini'] so they never
+    // fall back to a model that ignores the extra images
     engines?: ('replicate' | 'gemini')[];
 
-    /** Gemini model override for this job, tried before the configured default. */
+    // Tried before the configured default model
     geminiModel?: string;
 
-    /**
-     * Replicate-specific overrides. When set, the ReplicateImageProvider calls
-     * `run()` directly instead of the generic predictions endpoint. The `model`
-     * field is used only for logging/observability.
-     */
+    // When set, Replicate calls run() directly. model is only used for logging
     replicate?: {
         model: string;
         run: () => Promise<string>;
@@ -44,27 +27,21 @@ export interface ImageJob {
 }
 
 export interface ImageResult {
-    /** Public URL or data URI of the generated image. */
+    // Public URL or data URI
     url: string;
-    /** Provider that produced the result: "replicate" | "gemini". */
+    // "replicate" | "gemini"
     provider: string;
-    /** Model identifier used, e.g. "cuuupid/idm-vton" or "gemini-2.0-flash-exp". */
+    // e.g. "cuuupid/idm-vton"
     model: string;
 }
 
 export interface ImageProvider {
-    /**
-     * Returns true if this provider has the required credentials in the current
-     * environment. Called at startup to decide the provider order.
-     */
+    // Whether the credentials are set, decides the provider order at startup
     isConfigured(): boolean;
 
-    /**
-     * Generate an image and resolve with its URL or a data URI.
-     * Throws on unrecoverable failure — the caller decides whether to fall back.
-     */
+    // Throws on failure, the caller decides whether to fall back
     generate(job: ImageJob): Promise<ImageResult>;
 }
 
-/** NestJS injection token — inject ImageProviderService, not providers directly. */
+// Inject ImageProviderService, not the providers directly
 export const IMAGE_PROVIDER = Symbol('IMAGE_PROVIDER');

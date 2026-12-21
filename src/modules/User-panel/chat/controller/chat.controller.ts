@@ -9,7 +9,6 @@ import {
   Query,
   UseGuards,
   Req,
-  ParseIntPipe,
 } from "@nestjs/common";
 import { ChatService } from "../service/chat.service";
 import { AuthGuard } from "../../../../common/guards/auth.guard";
@@ -22,7 +21,7 @@ import {
   EditMessageDto,
 } from "../dto";
 import { GroupRole } from "@prisma/client";
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from "@nestjs/swagger";
+import { ApiTags, ApiOperation, ApiBearerAuth } from "@nestjs/swagger";
 
 @ApiTags("Chat")
 @ApiBearerAuth()
@@ -31,7 +30,7 @@ import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from "@nestjs/swagg
 export class ChatController {
   constructor(private readonly chatService: ChatService) {}
 
-  // ─── 1:1 Conversations ──────────────────────────────────────────────────────
+  // 1:1 conversations
 
   @Post("conversations")
   @ApiOperation({ summary: "Get or create a 1:1 conversation" })
@@ -101,7 +100,7 @@ export class ChatController {
     return { success: true, ...result };
   }
 
-  // ─── Group Conversations ───────────────────────────────────────────────────
+  // Groups
 
   @Post("groups")
   @ApiOperation({ summary: "Create a group conversation" })
@@ -184,7 +183,7 @@ export class ChatController {
     return { success: true, ...result };
   }
 
-  // ─── Messages ──────────────────────────────────────────────────────────────
+  // Messages
 
   @Post("messages")
   @ApiOperation({ summary: "Send a message" })
@@ -256,7 +255,7 @@ export class ChatController {
     return { success: true, data: { messages } };
   }
 
-  // ─── Search ────────────────────────────────────────────────────────────────
+  // Search
 
   @Get("chat/search")
   @ApiOperation({ summary: "Search for users, groups, and message contents" })

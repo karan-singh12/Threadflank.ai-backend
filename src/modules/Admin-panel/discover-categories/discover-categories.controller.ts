@@ -49,7 +49,7 @@ class ReorderDto {
   ids!: string[];
 }
 
-/** The lists behind Discover and the brand panel's pickers: categories (the pills) and occasions. */
+// Category pills and occasions for Discover and the brand panel pickers
 @ApiTags('Admin Panel — Discover categories')
 @ApiBearerAuth()
 @Controller('admin-panel/discover-categories')

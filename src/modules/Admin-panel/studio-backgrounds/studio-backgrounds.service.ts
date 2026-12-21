@@ -12,9 +12,7 @@ export class StudioBackgroundsService {
     private readonly auditLog: AuditLogService,
   ) {}
 
-  /**
-   * Public list for User Panel Drape Studio.
-   */
+  // Public list for the Drape studio
   async findAllActive() {
     return this.prisma.studioBackground.findMany({
       where: { isActive: true },
@@ -22,9 +20,6 @@ export class StudioBackgroundsService {
     });
   }
 
-  /**
-   * Admin list of all backgrounds.
-   */
   async findAllAdmin() {
     return this.prisma.studioBackground.findMany({
       orderBy: [{ order: 'asc' }, { createdAt: 'desc' }],

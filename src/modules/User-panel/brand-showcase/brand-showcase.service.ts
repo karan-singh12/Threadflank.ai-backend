@@ -16,10 +16,8 @@ export class BrandShowcaseService {
     private readonly biddingSvc: BrandBiddingService,
   ) {}
 
-  /**
-   * A brand's real catalog rows; until it has any, the pieces its admin-added posts already show.
-   * Those post-derived items are not saved (run npm run backfill:catalog to save them) and have no Buy link of their own.
-   */
+  // A brand's catalog rows, or until it has any, the pieces its admin-added posts show.
+  // Those aren't saved (npm run backfill:catalog does that) and have no Buy link
   private async productsFor(brand: { id: string; name: string; category: string | null; websiteUrl: string | null }, limit: number): Promise<PublicProduct[]> {
     const own = await this.catalogSvc.listPublic(brand.id, limit);
     if (own.length > 0) return own;
@@ -53,14 +51,14 @@ export class BrandShowcaseService {
       }));
   }
 
-  /** Only approved, live brands are visible to shoppers; anything else looks like it does not exist. */
+  // Anything but an approved live brand looks like it doesn't exist
   private async activeBrand(slug: string) {
     const brand = await this.prisma.brand.findFirst({ where: { slug, isDeleted: false, status: 'ACTIVE' }, select: PUBLIC_BRAND_SELECT });
     if (!brand) throw new NotFoundException('Brand not found');
     return brand;
   }
 
-  /** Every approved brand with a preview of its catalog and its upcoming drops, in one call for the Brands page. */
+  // Every approved brand with a catalog preview and upcoming drops, in one call
   async all(userId?: string) {
     const brands = await this.prisma.brand.findMany({
       where: { isDeleted: false, status: 'ACTIVE' },
@@ -68,9 +66,9 @@ export class BrandShowcaseService {
       orderBy: { name: 'asc' },
       take: 40,
     });
-    // Batched: one query for every brand's pieces and one for drops, then the post-derived
-    // fallback only for brands with no pieces yet, a few at a time. Firing three queries per brand
-    // at once (~120) queued past the pool's connect timeout and failed the page with a 500.
+    // Batched: one query for all pieces and one for drops, then the post fallback only for brands
+    // with no pieces, a few at a time. Three queries per brand at once (~120) queued past the
+    // pool's connect timeout and failed the page
     const ids = brands.map((b) => b.id);
     const [products, drops] = await Promise.all([this.catalogSvc.listPublicMany(ids, 12), this.dropsSvc.listPublicMany(ids, userId)]);
     const empty = brands.filter((b) => (products.get(b.id) ?? []).length === 0);

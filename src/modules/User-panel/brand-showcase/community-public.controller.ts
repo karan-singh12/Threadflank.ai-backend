@@ -6,7 +6,7 @@ import { OptionalAuthGuard } from '../../../common/guards/optional-auth.guard';
 import { CommunityService } from '../../Brand-panel/community/community.service';
 import { AskDto, ReplyDto, ReviewDto, SubmitLookDto, VoteDto } from '../../Brand-panel/community/community.controller';
 
-/** The shopper side of brand community: updates and polls, asking a brand, reviews, and sharing a look. */
+// Shopper side of brand community: updates, polls, questions, reviews and shared looks
 @ApiTags('Brands (App) — community')
 @ApiBearerAuth()
 @Controller('brands')

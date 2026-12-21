@@ -18,7 +18,7 @@ export class BrandAiStudioController {
     private readonly reels: BrandReelService,
   ) {}
 
-  // ── Motion video ────────────────────────────────────────────────────────
+  // Motion video
 
   @Get('presets')
   @ApiOperation({ summary: 'Motion looks a video can use (camera, light and movement)' })
@@ -57,7 +57,7 @@ export class BrandAiStudioController {
     return { message: 'Video deleted', data: await this.videos.remove(brand.brandId, id) };
   }
 
-  // ── Promo reels ─────────────────────────────────────────────────────────
+  // Promo reels
 
   @Get('reel/styles')
   @ApiOperation({ summary: 'Reel styles: the motion looks, cards and pace each one uses' })
@@ -103,7 +103,7 @@ export class BrandAiStudioController {
     return { message: 'Reel deleted', data: await this.reels.remove(brand.brandId, id) };
   }
 
-  // ── Written copy ────────────────────────────────────────────────────────
+  // Written copy
 
   @Post('content')
   @HttpCode(HttpStatus.OK)

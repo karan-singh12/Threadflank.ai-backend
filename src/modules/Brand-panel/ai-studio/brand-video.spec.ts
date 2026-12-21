@@ -6,7 +6,7 @@ import type { VideoCheck, VideoEngine } from './video-engines';
 
 const PHOTO = `data:image/jpeg;base64,${Buffer.from('jpeg-bytes').toString('base64')}`;
 
-/** A fake engine: start() returns a job id; check() returns whatever the test queues next. */
+// start() returns a job id, check() returns whatever the test queues next
 function fakeEngine(checks: VideoCheck[] = [], opts: { startError?: Error } = {}): VideoEngine & { started: any[] } {
   const started: any[] = [];
   return {
@@ -24,7 +24,7 @@ function fakeEngine(checks: VideoCheck[] = [], opts: { startError?: Error } = {}
   };
 }
 
-/** An in-memory BrandVideo table plus the credit SQL, enough for the service. */
+// In-memory BrandVideo table plus the credit SQL
 function fakeDb(credits = 100) {
   const rows: any[] = [];
   const state = { credits, grants: 0 };
@@ -78,7 +78,7 @@ describe('Brand motion videos', () => {
     expect(video.status).toBe('RENDERING');
     expect(remainingCredits).toBe(100 - VIDEO_COST);
     expect(state.credits).toBe(100 - VIDEO_COST);
-    // The garment's own details and the brand's direction reach the engine, with the photo bytes.
+    // The garment details and the brand's direction reach the engine, with the photo bytes
     expect(engine.started[0].prompt).toContain('Zari Lehenga');
     expect(engine.started[0].prompt).toContain('warm diwali lights');
     expect(engine.started[0].image.bytes.toString()).toBe('jpeg-bytes');
@@ -102,7 +102,7 @@ describe('Brand motion videos', () => {
     expect(failed.error).toContain('safety filter');
     expect(failed.refunded).toBe(true);
     expect(state.credits).toBe(100);
-    // Checking again (or listing) does not refund a second time.
+    // Checking again doesn't refund a second time
     await svc.get('b1', video.id);
     await svc.list('b1');
     expect(state.grants).toBe(1);

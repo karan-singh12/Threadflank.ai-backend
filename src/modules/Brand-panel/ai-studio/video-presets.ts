@@ -5,12 +5,12 @@ export interface MotionPreset {
   description: string;
   cameraMovement: string;
   lighting: string;
-  /** The motion and setting, written for the video model. Also shown as the placeholder for the brand's own direction. */
+  // Motion and setting for the video model, also the placeholder for the brand's own direction
   promptSuggestion: string;
   estimatedSeconds: number;
 }
 
-/** Looks a brand can pick for a motion video. The order is the order the studio shows them. */
+// Looks a brand can pick for a motion video. The order is the order the studio shows them
 export const MOTION_PRESETS: MotionPreset[] = [
   {
     id: 'studio_turn',
@@ -82,11 +82,11 @@ export const MOTION_PRESETS: MotionPreset[] = [
 
 export const findPreset = (id: string) => MOTION_PRESETS.find((p) => p.id === id);
 
-/** Kept the same in every prompt: the garment must not change, and nothing is added on top. */
+// Kept the same in every prompt: the garment must not change, and nothing is added on top
 export const VIDEO_NEGATIVE_PROMPT =
   'text, captions, watermark, logo, changing the garment colour or pattern, different outfit, extra limbs, distorted hands, distorted face, blurry, low quality, cartoon';
 
-/** The full prompt for one render: the look, the brand's own direction, and the garment rules. */
+// The full prompt for one render: the look, the brand's own direction, and the garment rules
 export function buildVideoPrompt(opts: { preset: MotionPreset; direction?: string; garment?: { title: string; category?: string | null; colors?: string[] } }) {
   const { preset, direction, garment } = opts;
   const piece = garment ? `The outfit is ${garment.title}${garment.category ? ` (${garment.category.toLowerCase()})` : ''}${garment.colors?.length ? ` in ${garment.colors.join(', ')}` : ''}.` : '';

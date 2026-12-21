@@ -1,19 +1,15 @@
-/**
- * Execution-accuracy harness for the text-to-SQL agent.
- *
- *   npm run eval:sql            # all 30 questions
- *   npm run eval:sql -- --only 4,17
- *
- * A question counts only when the agent's rows match a hand-written reference query's rows. The
- * reference is trusted and runs on the same read-only connection without passing the guard, so
- * what is measured is the agent. The score moves with the data in the database, so a number
- * quoted anywhere should name the run it came from — `evals/last-run.json` records it.
- */
+// Execution-accuracy eval for the text-to-SQL agent
+//
+//   npm run eval:sql                all 30 questions
+//   npm run eval:sql -- --only 4,17
+//
+// A question passes only when the agent's rows match a hand-written reference query.
+// The score depends on the data, so evals/last-run.json records which run it came from
 import * as dotenv from 'dotenv';
 dotenv.config();
 
-// Four of the questions ask about AiRequestLog, and every question makes an LLM call that would
-// otherwise be written to it — a run would score itself against data it had just changed.
+// Some questions ask about AiRequestLog and every question writes to it,
+// so logging stays off or a run would score against data it just changed
 process.env.AI_REQUEST_LOG = 'off';
 
 import { NestFactory } from '@nestjs/core';
@@ -33,11 +29,7 @@ interface EvalQuestion {
 const EVAL_PATH = path.join(process.cwd(), 'evals', 'sql-30.json');
 const REPORT_PATH = path.join(process.cwd(), 'evals', 'last-run.json');
 
-/**
- * Rows compared as values, not as column names: an answer that labels a count "n" instead of
- * "total" is right, one that returns a different number is not. Row order is ignored unless the
- * question asked for an order, which the reference query then also applies.
- */
+// Rows are compared as values, not column names. Row order only matters when the question asks for one
 function normaliseRows(rows: Record<string, unknown>[]): string {
   const normalised = rows.map((row) =>
     Object.values(row)
@@ -66,7 +58,7 @@ async function main() {
 
   const onlyArg = flag('only');
   const only = onlyArg ? new Set(onlyArg.split(',').map((n) => Number(n.trim()))) : null;
-  // A score belongs to a model, so the run can pin one instead of taking whatever the router picks.
+  // Pin a model so the score belongs to it, not to whatever the router picks
   const provider = flag('provider');
   const override = provider ? ({ provider, model: flag('model') } as any) : undefined;
 
@@ -140,7 +132,7 @@ async function main() {
   );
   console.log(`Report written to ${REPORT_PATH}`);
 
-  await app.close().catch(() => undefined); // Redis may never have connected; a noisy shutdown is not a failed run
+  await app.close().catch(() => undefined); // Redis may never have connected, a noisy shutdown is not a failed run
   process.exit(score === results.length ? 0 : 1);
 }
 

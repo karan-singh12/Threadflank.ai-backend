@@ -1,17 +1,14 @@
 import { findModel } from './model-presets';
 
-/**
- * A brand's own model is built from fixed choices, never free text: every trait below maps to words
- * we wrote, so the description the engine is given is always one we can stand behind. The only free
- * text is `notes`, which goes in as art direction the same way a shoot's direction line does.
- */
+// A brand's own model is built from fixed choices, never free text, so every word the engine
+// gets is one we wrote. Only `notes` is free text, used as art direction
 
 export const AVATAR_GENDERS = [
   { id: 'woman', label: 'Woman', prompt: 'woman' },
   { id: 'man', label: 'Man', prompt: 'man' },
 ] as const;
 
-/** Swatches are for the panel's picker; the prompt is what the engine reads. */
+// Swatches are for the picker, the prompt is what the engine reads
 export const AVATAR_SKIN_TONES = [
   { id: 'fair', label: 'Fair', swatch: '#f1d3bd', prompt: 'fair skin with warm undertones' },
   { id: 'light', label: 'Light', swatch: '#e2b897', prompt: 'light skin' },
@@ -28,7 +25,7 @@ export const AVATAR_AGES = [
   { id: '45+', label: '45+', prompt: 'in their early fifties' },
 ] as const;
 
-/** Hair choices, each limited to the genders it reads naturally for. */
+// Each hair choice is limited to the genders it reads naturally for
 export const AVATAR_HAIR = [
   { id: 'long-straight', label: 'Long, straight', genders: ['woman'], prompt: 'long straight dark hair worn open' },
   { id: 'long-wavy', label: 'Long, wavy', genders: ['woman'], prompt: 'long soft waves of dark hair' },
@@ -45,10 +42,10 @@ export const AVATAR_SKIN_IDS = AVATAR_SKIN_TONES.map((s) => s.id) as unknown as 
 export const AVATAR_AGE_IDS = AVATAR_AGES.map((a) => a.id) as unknown as [string, ...string[]];
 export const AVATAR_HAIR_IDS = AVATAR_HAIR.map((h) => h.id) as unknown as [string, ...string[]];
 
-/** Models one brand can keep. */
+// Models one brand can keep
 export const MAX_AVATARS = 12;
 
-/** Prefix that marks a model shot as taken on one of the brand's own models. */
+// Marks a shot taken on one of the brand's own models
 export const AVATAR_PREFIX = 'avatar:';
 
 export type AvatarTraits = {
@@ -60,21 +57,17 @@ export type AvatarTraits = {
   notes?: string | null;
 };
 
-/** Whether this hair choice fits this gender. */
 export const hairFits = (hair: string, gender: string) =>
   AVATAR_HAIR.some((h) => h.id === hair && (h.genders as readonly string[]).includes(gender));
 
-/**
- * Who the model is, in words: "a woman in their late twenties with wheatish South Asian skin, long
- * soft waves of dark hair, and an average, balanced build...". Used both to render the portrait and
- * on every shoot, so a model without a portrait still comes back as the same kind of person.
- */
+// The model in words, e.g. "a woman in their late twenties with wheatish South Asian skin...".
+// Used for the portrait and every shoot, so a model without a portrait still looks the same
 export function describeAvatar(a: AvatarTraits): string {
   const gender = AVATAR_GENDERS.find((g) => g.id === a.gender)?.prompt ?? 'person';
   const age = AVATAR_AGES.find((x) => x.id === a.ageRange)?.prompt ?? '';
   const skin = AVATAR_SKIN_TONES.find((s) => s.id === a.skinTone)?.prompt ?? '';
   const hair = AVATAR_HAIR.find((h) => h.id === a.hair)?.prompt ?? '';
-  // The body presets read "a curvy plus-size adult fashion model with ..."; keep the build words.
+  // Body presets read "a curvy plus-size adult fashion model with ...", keep the build words
   const preset = findModel(a.bodyId)?.prompt ?? '';
   const m = preset.match(/^an? (.*?)(?:adult )?fashion model with (.*)$/);
   const body = m ? (m[1].trim() ? `a ${m[1].trim()} build with ${m[2]}` : m[2]) : preset;
@@ -91,7 +84,7 @@ export function describeAvatar(a: AvatarTraits): string {
     .replace(/, and /, ' and ');
 }
 
-/** The portrait render: the model on their own, in plain clothes, as the reference for every shoot. */
+// The model alone in plain clothes, the reference for every shoot
 export function portraitPrompt(a: AvatarTraits): string {
   return [
     `Create a photorealistic full-length studio photograph of ${describeAvatar(a)}.`,

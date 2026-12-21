@@ -4,7 +4,7 @@ import { PrismaService } from "../../../prisma/prisma.service";
 type ItemInput = { name: string; brand?: string; category: string; image: string; color?: string; tags?: string[]; costPaid?: number | null };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** An item nobody has worn for this long is flagged as under-used. */
+// Unworn for this long means under-used
 const UNWORN_DAYS = 90;
 
 const parseTags = (tags: unknown): string[] => {
@@ -28,7 +28,7 @@ const cleanCost = (v: unknown) => {
   return Math.round(n);
 };
 
-/** Cost per wear: the price spread over every wear (an unworn item's CPW is its full price). */
+// Price spread over every wear, an unworn item's cost per wear is its full price
 const cpwOf = (costPaid: number | null, wornCount: number) => (costPaid == null ? null : Math.round(costPaid / Math.max(1, wornCount)));
 
 const normalise = (s?: string | null) => (s ?? "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter((w) => w.length > 2);
@@ -81,7 +81,7 @@ export class WardrobeService {
   }
 
   async update(id: string, userId: string, data: Partial<ItemInput>) {
-    await this.owned(id, userId); // verify ownership and existence
+    await this.owned(id, userId);
 
     const updateData: any = {};
     for (const key of ["name", "brand", "category", "image", "color"] as const) {
@@ -96,7 +96,7 @@ export class WardrobeService {
   }
 
   async remove(id: string, userId: string) {
-    await this.owned(id, userId); // verify ownership and existence
+    await this.owned(id, userId);
 
     await this.prisma.wardrobeItem.delete({
       where: { id },
@@ -105,7 +105,7 @@ export class WardrobeService {
     return { success: true, message: "Wardrobe item deleted successfully" };
   }
 
-  /** Logs one wear (today unless a date is given) and bumps the counters. */
+  // Today unless a date is given
   async markWorn(id: string, userId: string, input: { wornAt?: string; lookId?: string; eventId?: string } = {}) {
     await this.owned(id, userId);
     const wornAt = input.wornAt ? new Date(input.wornAt) : new Date();
@@ -125,7 +125,7 @@ export class WardrobeService {
     return this.withDerived(updated);
   }
 
-  /** Removes the most recent wear, for an accidental tap. */
+  // Undoes the latest wear, for an accidental tap
   async undoWear(id: string, userId: string) {
     await this.owned(id, userId);
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -144,7 +144,7 @@ export class WardrobeService {
     return this.prisma.wardrobeItemWearLog.findMany({ where: { wardrobeItemId: id }, orderBy: { wornAt: "desc" }, take: 100 });
   }
 
-  /** Wardrobe value, cost-per-wear and under-used items. */
+  // Wardrobe value, cost per wear and under-used items
   async analytics(userId: string) {
     const items = await this.prisma.wardrobeItem.findMany({ where: { userId }, orderBy: { createdAt: "desc" } });
     const now = Date.now();
@@ -175,7 +175,7 @@ export class WardrobeService {
     const totalValue = priced.reduce((s, r) => s + (r.costPaid ?? 0), 0);
     const pricedWears = priced.reduce((s, r) => s + r.wornCount, 0);
 
-    // "Unworn" = never worn and owned for 90+ days, or last worn 90+ days ago.
+    // Unworn: never worn and owned 90+ days, or last worn 90+ days ago
     const unworn = rows.filter((r) => (r.lastWornAt ? r.lastWornAt.getTime() < cutoff : r.createdAt.getTime() < cutoff));
     const neverWorn = rows.filter((r) => r.wornCount === 0);
 
@@ -221,10 +221,7 @@ export class WardrobeService {
     };
   }
 
-  /**
-   * "You already own something similar": items in the same category that
-   * share a colour or name words with the candidate purchase.
-   */
+  // "You already own something similar": same category and a shared colour or name word
   async similar(userId: string, query: { category?: string; color?: string; name?: string }) {
     if (!query.category && !query.name && !query.color) return [];
     const items = await this.prisma.wardrobeItem.findMany({

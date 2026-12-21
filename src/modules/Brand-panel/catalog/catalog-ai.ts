@@ -1,6 +1,6 @@
 import type { JsonSchema } from '../../../shared/vision/vision.service';
 
-// ── Image size from the file header ──────────────────────────────────────
+// Image size from the file header
 // Reading the header is enough to know a photo's size, so the drape check can flag a tiny photo
 // without decoding it or adding an image library.
 
@@ -36,7 +36,7 @@ export function imageDimensions(b: Buffer): { width: number; height: number } | 
   return null;
 }
 
-/** A problem with the photo itself, found without AI. `blocking` means try-on cannot work well. */
+// A problem with the photo itself, found without AI. `blocking` means try-on cannot work well
 export interface PhotoIssue {
   message: string;
   blocking: boolean;
@@ -53,7 +53,7 @@ export function localPhotoIssues(dim: { width: number; height: number } | null):
   return issues;
 }
 
-// ── Drape-ready check ────────────────────────────────────────────────────
+// Drape-ready check
 
 export interface DrapeVision {
   mainSubject: 'single_garment' | 'outfit_set' | 'multiple_products' | 'not_clothing';
@@ -87,10 +87,7 @@ export const DRAPE_PROMPT = [
 
 export const PASS_SCORE = 70;
 
-/**
- * Turns the engine's observations, plus what the file header said, into a score out of 100 and the
- * list of things the brand should fix. A blocking problem fails the piece whatever the score.
- */
+// Score out of 100 plus the fixes the brand should make. A blocking problem fails it whatever the score
 export function scoreDrape(v: DrapeVision | null, local: PhotoIssue[]): { score: number; ready: boolean; issues: string[] } {
   const found: PhotoIssue[] = [...local];
   if (v) {
@@ -113,17 +110,14 @@ export function scoreDrape(v: DrapeVision | null, local: PhotoIssue[]): { score:
   return { score: v ? score : 0, ready, issues: found.map((i) => i.message) };
 }
 
-/**
- * How the brand panel labels a piece's photo. This is a warning for the brand, not a gate: shoppers
- * can still try on any piece with a photo (`isDrapeReady`), whatever the check found.
- */
+// A warning for the brand, not a gate: shoppers can try on any piece with a photo
 export function photoStatus(p: { images: string[]; drapeCheckedAt: Date | null; drapeScore: number }): 'missing' | 'unchecked' | 'good' | 'needs_work' {
   if (p.images.length === 0) return 'missing';
   if (!p.drapeCheckedAt) return 'unchecked';
   return p.drapeScore >= PASS_SCORE ? 'good' : 'needs_work';
 }
 
-// ── Auto-tagging ─────────────────────────────────────────────────────────
+// Auto-tagging
 
 export interface TagAnswer {
   title?: string;
@@ -181,10 +175,8 @@ function pick(value: string | undefined, list: string[]): string | null {
   return list.find((l) => slugOf(l) === slugOf(value)) ?? null;
 }
 
-/**
- * Keeps only what the brand can use: category and occasions from the admin's lists (anything else
- * is dropped, not forced to the nearest match), tidy colour names, no "unknown" placeholders.
- */
+// Category and occasions must come from the admin lists (anything else is dropped),
+// colour names are tidied and "unknown" placeholders removed
 export function cleanTagAnswer(a: TagAnswer, lists: { categories: string[]; occasions: string[] }): TagSuggestion {
   const short = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max) : '');
   const occasions: string[] = [];
@@ -216,7 +208,7 @@ export function cleanTagAnswer(a: TagAnswer, lists: { categories: string[]; occa
   };
 }
 
-// ── Product description ──────────────────────────────────────────────────
+// Product description
 
 export type DescribeTone = 'elegant' | 'playful' | 'minimal' | 'festive';
 export type DescribeLanguage = 'english' | 'hinglish';

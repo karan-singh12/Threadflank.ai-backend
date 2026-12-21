@@ -13,11 +13,11 @@ import { MAX_SHOTS, MIN_SHOTS, REEL_LENGTHS, REEL_STYLES, clipSecondsFor, findRe
 import { VIDEO_NEGATIVE_PROMPT, buildVideoPrompt, findPreset } from './video-presets';
 import { VIDEO_ENGINES, engineById, pickVideoEngine, type VideoEngine } from './video-engines';
 
-/** Credits one reel costs, whatever its length: cheaper per clip than rendering them one by one. */
+// One price per reel whatever its length, cheaper per clip than single renders
 export const REEL_COST = 60;
-/** Reels one brand can have going at once. Each one is already several renders. */
+// Reels one brand can run at once, each is already several renders
 const MAX_IN_PROGRESS = 1;
-/** A reel still unfinished after this long is treated as failed (and refunded). */
+// Unfinished after this long counts as failed and is refunded
 const GIVE_UP_AFTER_MS = 45 * 60_000;
 
 type ReelRow = Awaited<ReturnType<PrismaService['brandReel']['findFirstOrThrow']>>;
@@ -26,17 +26,13 @@ type ReelWithShots = ReelRow & { shots: ShotRow[] };
 
 const money = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 
-/**
- * Promo reels. A reel is several garment clips plus the brand's own opening and closing cards,
- * stitched into one vertical film. It follows the same shape as a single motion video: starting
- * one takes the credits and hands every shot to the engine; checking on it (when the studio polls)
- * collects the finished clips, stitches them once they are all in, and refunds exactly once if it
- * cannot be finished.
- */
+// Promo reels: several garment clips plus the brand's opening and closing cards, stitched into
+// one vertical film. Starting takes the credits and sends every shot to the engine. Each poll
+// collects finished clips, stitches once all are in, and refunds exactly once if it can't finish
 @Injectable()
 export class BrandReelService {
   private readonly logger = new Logger(BrandReelService.name);
-  /** Overridable in tests. */
+  // overridable in tests
   engines: VideoEngine[] = VIDEO_ENGINES;
 
   constructor(
@@ -49,13 +45,13 @@ export class BrandReelService {
     return REEL_STYLES;
   }
 
-  /** Whether reels can be made right now. Needs both a video engine and ffmpeg to stitch. */
+  // Needs both a video engine and ffmpeg
   async status() {
     const [picked, ffmpeg] = await Promise.all([pickVideoEngine(this.engines), hasFfmpeg()]);
     return {
       available: Boolean(picked) && ffmpeg,
       engine: picked?.engine.id ?? null,
-      /** Set when the engine is there but this host cannot stitch. */
+      // Set when the engine is there but this host can't stitch
       reason: !picked ? 'engine' : !ffmpeg ? 'ffmpeg' : null,
       minShots: MIN_SHOTS,
       maxShots: MAX_SHOTS,
@@ -84,13 +80,13 @@ export class BrandReelService {
 
     const brand = await this.prisma.brand.findUniqueOrThrow({ where: { id: brandId }, select: { name: true } });
 
-    // Resolve every outfit to a real photo before a single credit is taken.
+    // Resolve every outfit to a real photo before any credit is taken
     const resolved = [];
     for (const [i, shot] of shots.entries()) {
       const garment = shot.garmentId ? await this.catalog.findOne(brandId, shot.garmentId) : undefined;
       const sourceImageUrl = shot.customImageUrl?.trim() || garment?.images?.[0];
       if (!sourceImageUrl) throw new BadRequestException(`Outfit ${i + 1} has no photo. Upload one or pick a garment that has one.`);
-      // A shot can name its own move; otherwise the style decides what this position gets.
+      // A shot can name its own move, otherwise the style picks one for its position
       const preset = (shot.presetId ? findPreset(shot.presetId) : undefined) ?? presetForShot(style, i);
       resolved.push({
         position: i,
@@ -110,7 +106,7 @@ export class BrandReelService {
     const remaining = await spendBrandCredits(this.prisma, brandId, REEL_COST);
     if (remaining === null) throw new BadRequestException(`A promo reel costs ${REEL_COST} AI credits. Buy a credit pack to keep creating.`);
 
-    // Hand every shot to the engine. If any one refuses, nothing is charged and nothing is kept.
+    // If the engine refuses any shot, nothing is charged or kept
     const started: { position: number; operation: string }[] = [];
     try {
       for (const shot of resolved) {
@@ -141,7 +137,7 @@ export class BrandReelService {
         engine: engine.id,
         model: picked.model,
         credits: REEL_COST,
-        // The target length until it is stitched, then the real one (see compose).
+        // The target length until stitched, then the real one
         durationSec: dto.lengthSec ?? 0,
         shots: {
           create: resolved.map((s) => ({
@@ -188,10 +184,8 @@ export class BrandReelService {
     return { success: true, id };
   }
 
-  /**
-   * Posts a finished reel to the brand's ThreadFlank story ring on Discover for 24 hours. Posting
-   * the same reel again while its story is still up returns that story instead of a duplicate.
-   */
+  // Posts a finished reel to the brand's story ring for 24 hours. Posting it again while
+  // the story is up returns that story instead of a duplicate
   async shareToStory(brandId: string, id: string) {
     const reel = await this.prisma.brandReel.findFirst({ where: { id, brandId } });
     if (!reel) throw new NotFoundException('Reel not found.');
@@ -207,7 +201,7 @@ export class BrandReelService {
     return { storyId: story.id, expiresAt: story.expiresAt.toISOString(), alreadyLive: Boolean(live) };
   }
 
-  /** Collects finished shots, then stitches once they are all in. Never throws for engine errors. */
+  // Collects finished shots and stitches once all are in. Never throws for engine errors
   private async advance(reel: ReelWithShots): Promise<ReelWithShots> {
     if (reel.status === 'READY' || reel.status === 'FAILED') return reel;
     if (Date.now() - reel.createdAt.getTime() > GIVE_UP_AFTER_MS) return this.fail(reel, 'The reel took too long and was stopped.');
@@ -233,24 +227,24 @@ export class BrandReelService {
             data: { status: 'READY', clipUrl: saved.url, error: null },
           });
         } catch (err) {
-          // A blip is retried on the next poll rather than failing the whole reel.
+          // A blip is retried on the next poll instead of failing the reel
           this.logger.warn(`Checking reel ${reel.id} shot ${shot.position} failed: ${err}`);
         }
       }
 
       const fresh = await this.reload(reel.id);
       if (fresh.shots.some((s) => s.status !== 'READY')) return fresh;
-      // Every clip is in. Claim the stitching so two polls can't both run ffmpeg.
+      // Every clip is in. Claim the stitching so two polls can't both run ffmpeg
       const { count } = await this.prisma.brandReel.updateMany({ where: { id: reel.id, status: 'RENDERING' }, data: { status: 'COMPOSING' } });
       if (!count) return fresh;
       return this.compose(await this.reload(reel.id));
     }
 
-    // COMPOSING: a previous attempt claimed it. If it died mid-way the give-up window catches it.
+    // Already claimed. If that attempt died, the give-up window catches it
     return reel;
   }
 
-  /** Downloads every clip, stitches the reel and stores it. */
+  // Downloads every clip, stitches and stores the reel
   private async compose(reel: ReelWithShots): Promise<ReelWithShots> {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'tf-reel-in-'));
     try {
@@ -267,7 +261,7 @@ export class BrandReelService {
         shots.push({ file, label: shot.label, caption: shot.caption });
       }
 
-      // The logo is a nicety: a reel is still fine without one.
+      // The logo is optional
       let logoFile: string | undefined;
       if (brand.logoUrl) {
         try {
@@ -281,7 +275,7 @@ export class BrandReelService {
 
       const site = this.siteOf(brand.websiteUrl, brand.name);
       const engineSec = engineById(reel.engine, this.engines)?.durationSec ?? 8;
-      // durationSec holds the brand's target length while the reel is being made.
+      // durationSec holds the target length while the reel is being made
       const clipSec = clipSecondsFor(reel.durationSec, style, shots.length, engineSec);
       const { video, durationSec } = await composeReel({
         shots,
@@ -304,7 +298,7 @@ export class BrandReelService {
       return this.reload(reel.id);
     } catch (err) {
       this.logger.warn(`Stitching reel ${reel.id} failed: ${err}`);
-      // Put it back so the failure path can refund it exactly once.
+      // Put it back so the failure path refunds exactly once
       await this.prisma.brandReel.updateMany({ where: { id: reel.id, status: 'COMPOSING' }, data: { status: 'RENDERING' } });
       return this.fail(await this.reload(reel.id), `The clips were made but could not be stitched: ${(err as Error).message}`);
     } finally {
@@ -312,7 +306,7 @@ export class BrandReelService {
     }
   }
 
-  /** Marks a reel failed and gives the credits back, once. */
+  // Marks the reel failed and refunds once
   private async fail(reel: ReelWithShots, reason: string): Promise<ReelWithShots> {
     const { count } = await this.prisma.brandReel.updateMany({
       where: { id: reel.id, status: { in: ['RENDERING', 'COMPOSING'] }, refunded: false },
@@ -326,19 +320,19 @@ export class BrandReelService {
     return this.prisma.brandReel.findUniqueOrThrow({ where: { id }, include: { shots: { orderBy: { position: 'asc' } } } });
   }
 
-  /** "https://www.rawmango.com/shop" → "rawmango.com"; no site falls back to the brand's name. */
+  // "https://www.rawmango.com/shop" becomes "rawmango.com", no site falls back to the brand name
   private siteOf(websiteUrl: string | null | undefined, brandName: string) {
     if (websiteUrl) {
       try {
         return new URL(/^https?:/i.test(websiteUrl) ? websiteUrl : `https://${websiteUrl}`).hostname.replace(/^www\./, '');
       } catch {
-        /* fall through */
+        // not a URL, fall back to the name
       }
     }
     return brandName;
   }
 
-  /** Bytes for a stored file: a local `/public/...` path or a stored/remote https URL. */
+  // A local /public/... path or an https URL
   private async loadBytes(url: string): Promise<{ bytes: Buffer; mimeType: string }> {
     if (url.startsWith('data:')) {
       const m = url.match(/^data:([^;,]+)?(;base64)?,(.*)$/s);
@@ -375,7 +369,7 @@ export class BrandReelService {
       error: reel.error,
       credits: reel.credits,
       refunded: reel.refunded,
-      /** How far along: clips finished out of the total. */
+      // Finished clips out of the total
       shotsReady: ready,
       shotsTotal: reel.shots.length,
       shots: reel.shots.map((s) => ({

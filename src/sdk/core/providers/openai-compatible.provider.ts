@@ -4,11 +4,7 @@ import { GenerateRequest, GenerateResponse, GenerateChunk } from './provider.typ
 import { toBindableTools, normalizeToolCalls, normalizeContent } from './tool-format.util';
 import { withRetry } from './retry.util';
 
-/**
- * One adapter for every OpenAI-compatible chat API: OpenAI itself, OpenRouter
- * (a gateway to Llama, Qwen, Gemma, …) and Groq. They differ only in base URL,
- * so each is @langchain/openai's ChatOpenAI pointed at its own endpoint.
- */
+// OpenAI, OpenRouter and Groq share one API shape and differ only in base URL
 export class OpenAICompatibleProvider implements LLMProvider {
   readonly supportsEmbedding = false;
 

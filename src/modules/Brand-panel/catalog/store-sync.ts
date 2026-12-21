@@ -1,23 +1,16 @@
 import { MAX_IMAGES } from './catalog-import';
 
-/**
- * Turning a Shopify or WooCommerce store's public product feed into catalog import rows.
- * Pure functions, so the mapping can be tested without a network.
- *
- *   Shopify:      https://<store>/products.json?limit=250&page=N         (public on every Shopify store)
- *   WooCommerce:  https://<store>/wp-json/wc/store/v1/products?per_page=100&page=N   (the Store API, public)
- */
+// Public store feeds into import rows
+//   Shopify      https://<store>/products.json?limit=250&page=N
+//   WooCommerce  https://<store>/wp-json/wc/store/v1/products?per_page=100&page=N
 
 export type StoreSource = 'SHOPIFY' | 'WOOCOMMERCE';
 
-/**
- * Public feeds say whether a piece is available, not how many are left. An available piece is
- * recorded with this many so it reads "In stock" (never a made-up "Only 2 left"); the brand can
- * set real numbers in the catalog.
- */
+// Feeds only say whether a piece is available. Available pieces get this stock so they read
+// "In stock", never a made-up "Only 2 left"
 export const AVAILABLE_STOCK = 25;
 
-/** One row in the same shape the CSV import reads, plus where it came from. */
+// One row in the same shape the CSV import reads, plus where it came from
 export type SyncRow = {
   externalId: string;
   sku: string;
@@ -61,10 +54,10 @@ const uniq = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolea
 const isSize = (name: string) => /^(size|sizes|taille)$/i.test(name.trim());
 const isColour = (name: string) => /^(colou?rs?|shade)$/i.test(name.trim());
 
-/** The store's own type when it is one of ours, else the brand's chosen fallback. */
+// The store's own type when it is one of ours, else the brand's chosen fallback
 export type CategoryPick = (storeType: string | undefined) => string;
 
-// ── Shopify ──────────────────────────────────────────────────────────────
+// Shopify
 
 type ShopifyProduct = {
   id: number;
@@ -101,7 +94,7 @@ export function shopifyRow(p: ShopifyProduct, origin: string, pick: CategoryPick
   };
 }
 
-// ── WooCommerce (Store API) ──────────────────────────────────────────────
+// WooCommerce (Store API)
 
 type WooProduct = {
   id: number;
@@ -140,7 +133,7 @@ export function wooRow(p: WooProduct, pick: CategoryPick, status: 'DRAFT' | 'PUB
   };
 }
 
-/** "shop.example.com/collections/x" → "https://shop.example.com". */
+// "shop.example.com/collections/x" → "https://shop.example.com"
 export function storeOrigin(input: string): string {
   const withScheme = /^https?:\/\//i.test(input.trim()) ? input.trim() : `https://${input.trim()}`;
   const u = new URL(withScheme);

@@ -24,4 +24,3 @@ import { OptionalAuthGuard } from "../../../common/guards/optional-auth.guard";
   exports: [AuthService, JwtModule, JwtStrategy, AuthGuard, OptionalAuthGuard],
 })
 export class AuthModule {}
-

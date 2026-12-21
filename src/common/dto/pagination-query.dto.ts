@@ -1,10 +1,7 @@
 import { IsOptional, IsInt, Min } from 'class-validator';
 import { Type } from 'class-transformer';
 
-/**
- * Shared page/limit base for list-endpoint filter DTOs.
- * Extend this instead of redeclaring page/limit on every new filter DTO.
- */
+// Shared page/limit for list filters, extend it instead of redeclaring them
 export class PaginationQueryDto {
   @IsOptional()
   @IsInt()

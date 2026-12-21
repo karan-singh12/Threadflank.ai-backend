@@ -9,7 +9,7 @@ export class CreateOrderDto {
     packId: string;
 }
 
-/** What Razorpay Checkout hands back on success. */
+// What Razorpay Checkout returns on success
 export class VerifyPaymentDto {
     @IsString()
     @IsNotEmpty()
@@ -35,7 +35,7 @@ export class CreditPackDto {
     @MaxLength(160)
     description?: string;
 
-    /** Price in rupees (₹49 → 49). Razorpay's minimum is ₹1. */
+    // Rupees (₹49 is 49). Razorpay's minimum is ₹1
     @Type(() => Number)
     @IsNumber({ maxDecimalPlaces: 2 })
     @Min(1)
@@ -122,7 +122,7 @@ export class AdjustCreditsDto {
     @IsEmail()
     email: string;
 
-    /** Positive adds credits, negative removes them. */
+    // Positive adds, negative removes
     @Type(() => Number)
     @IsInt()
     @NotEquals(0)

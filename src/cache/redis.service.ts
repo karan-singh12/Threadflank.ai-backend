@@ -16,7 +16,7 @@ export class RedisService implements OnModuleDestroy {
     });
 
     this.client.on("error", () => {
-      // Silence to prevent unhandled error event crash when Redis is offline
+      // Without a listener an offline Redis would crash the process
     });
 
     this.client.connect().catch((err) => {

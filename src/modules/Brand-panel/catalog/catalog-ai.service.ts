@@ -28,9 +28,9 @@ import {
 
 export const TAG_COST = 1;
 export const DESCRIBE_COST = 2;
-/** How many photo checks run at once in the background, so a burst of edits can't flood the engine. */
+// How many photo checks run at once in the background, so a burst of edits can't flood the engine
 const BACKGROUND_CONCURRENCY = 2;
-/** The most pieces one "check photos" request will look at. */
+// The most pieces one "check photos" request will look at
 export const CHECK_BATCH_MAX = 25;
 
 export interface DrapeCheckResult {
@@ -39,15 +39,12 @@ export interface DrapeCheckResult {
   score: number;
   issues: string[];
   checkedAt: string | null;
-  /** False when the visual check could not run (engine busy or out of quota); only the file was checked. */
+  // False when the visual check could not run (engine busy or out of quota); only the file was checked
   checked: boolean;
 }
 
-/**
- * The AI help inside the catalog: fill a piece's tags from its photo, write its listing, and check
- * that its photo will work for try-on. Tagging and writing cost credits, charged only after the
- * engine actually answered; the photo check is free, because a good try-on helps everyone.
- */
+// Catalog AI: tags from a photo, listing copy, and a try-on photo check. Tagging and copy are
+// charged after the engine answers, the photo check is free
 @Injectable()
 export class CatalogAiService {
   private readonly logger = new Logger(CatalogAiService.name);
@@ -61,7 +58,7 @@ export class CatalogAiService {
     private readonly vision: VisionService,
   ) {}
 
-  // ── Credits ────────────────────────────────────────────────────────────
+  // Credits
 
   private async assertCredits(brandId: string, cost: number) {
     const brand = await this.prisma.brand.findFirst({ where: { id: brandId, isDeleted: false }, select: { socialLinks: true } });
@@ -88,9 +85,9 @@ export class CatalogAiService {
     return { dataUri: asDataUri(source), bytes: source.bytes };
   }
 
-  // ── Auto-tagging ───────────────────────────────────────────────────────
+  // Auto-tagging
 
-  /** Suggests category, occasions, colours, fabric, pattern and style tags from a photo. The brand reviews them before saving. */
+  // Suggests category, occasions, colours, fabric, pattern and style tags. The brand reviews them before saving
   async autoTag(brandId: string, input: { imageUrl: string; title?: string }): Promise<TagSuggestion & { creditsDeducted: number; remainingCredits: number }> {
     await this.assertCredits(brandId, TAG_COST);
     const [{ dataUri }, cats, occs] = await Promise.all([this.photo(input.imageUrl), this.taxonomy.list('CATEGORY'), this.taxonomy.list('OCCASION')]);
@@ -116,7 +113,7 @@ export class CatalogAiService {
     return { ...suggestion, creditsDeducted: TAG_COST, remainingCredits };
   }
 
-  // ── Listing copy ───────────────────────────────────────────────────────
+  // Listing copy
 
   async describe(
     brandId: string,
@@ -147,12 +144,9 @@ export class CatalogAiService {
     return { ...listing, creditsDeducted: DESCRIBE_COST, remainingCredits };
   }
 
-  // ── Drape-ready photo check ────────────────────────────────────────────
+  // Drape-ready photo check
 
-  /**
-   * Looks at a piece's main photo and saves what it found. When the engine can't answer, the file
-   * is still checked for size, and an earlier full result is kept rather than overwritten.
-   */
+  // If the engine can't answer, the file is still size-checked and an earlier full result is kept
   async drapeCheck(brandId: string, productId: string): Promise<DrapeCheckResult> {
     const piece = await this.prisma.brandProduct.findFirst({ where: { id: productId, brandId }, select: { id: true, images: true, drapeCheckedAt: true, drapeScore: true, drapeIssues: true } });
     if (!piece) throw new NotFoundException('That piece is not in your catalog.');
@@ -195,7 +189,7 @@ export class CatalogAiService {
     return { productId, status: result.ready ? 'good' : 'needs_work', score: result.score, issues: result.issues, checkedAt: checkedAt.toISOString(), checked: true };
   }
 
-  /** Checks up to CHECK_BATCH_MAX pieces, one after another. Pieces that aren't this brand's are skipped. */
+  // Checks up to CHECK_BATCH_MAX pieces, one after another. Pieces that aren't this brand's are skipped
   async checkMany(brandId: string, ids: string[]) {
     const own = await this.prisma.brandProduct.findMany({ where: { brandId, id: { in: [...new Set(ids)].slice(0, CHECK_BATCH_MAX) } }, select: { id: true } });
     const results: DrapeCheckResult[] = [];
@@ -203,7 +197,7 @@ export class CatalogAiService {
     return { requested: ids.length, checked: results.filter((r) => r.checked).length, good: results.filter((r) => r.status === 'good').length, results };
   }
 
-  /** After a save: check the photo without making the brand wait. Never throws. */
+  // After a save: check the photo without making the brand wait. Never throws
   checkInBackground(brandId: string, productId: string): void {
     if (!this.vision.isConfigured() || this.queued.has(productId)) return;
     this.queued.add(productId);

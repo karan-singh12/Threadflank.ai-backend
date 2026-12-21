@@ -1,7 +1,4 @@
-/**
- * Demo seeds (users, wardrobes, looks, studio backgrounds, brand managers) have been emptied.
- * Only admin credentials, email templates, and CMS legal blocks are seeded (via seed.ts).
- */
+// Demo data was removed. seed.ts only seeds admin credentials, email templates and CMS legal blocks
 async function main() {
   console.log('[seed-demo] Demo data seeds are emptied as requested.');
 }

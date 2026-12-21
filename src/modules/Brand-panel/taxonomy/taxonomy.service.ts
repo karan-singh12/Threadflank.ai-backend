@@ -7,18 +7,15 @@ import type { ImportResolver } from '../catalog/catalog-import';
 export const slugOf = (v: string) => v.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const clean = (v: string) => v.replace(/\s+/g, ' ').trim();
 
-/**
- * The admin-managed lists behind Discover: categories (the pills) and occasions (what a piece is for).
- * Everything else reads them from here, so the app, the brand panel and the API never drift apart.
- */
+// Admin-managed categories and occasions. Everything reads them from here so nothing drifts apart
 @Injectable()
 export class TaxonomyService {
-  /** The Discover pills with their counts: asked on every app open, so computed at most once a minute. */
+  // The Discover pills with their counts: asked on every app open, so computed at most once a minute
   private readonly publicCache = new TtlCache<{ id: string; name: string; slug: string; count: number }[]>(60_000, 4);
 
   constructor(private readonly prisma: PrismaService) {}
 
-  // ── Reading ─────────────────────────────────────────────────────────────
+  // Reading
 
   list(kind: TaxonomyKind, activeOnly = true) {
     return this.prisma.discoverCategory.findMany({
@@ -27,7 +24,7 @@ export class TaxonomyService {
     });
   }
 
-  /** The exact name an admin gave a category, for a value typed in any casing. Null when it is not in the list. */
+  // The admin's exact category name for any casing, null when it isn't in the list
   private async canonical(kind: TaxonomyKind, value: string): Promise<{ name: string | null; listEmpty: boolean }> {
     const rows = await this.list(kind, true);
     if (rows.length === 0) return { name: null, listEmpty: true };
@@ -35,10 +32,7 @@ export class TaxonomyService {
     return { name: hit?.name ?? null, listEmpty: false };
   }
 
-  /**
-   * Both lists read once, so a bulk import checks hundreds of rows without a query each.
-   * Before any entries exist (fresh install) every value is accepted, as requireCategory does.
-   */
+  // Both lists read once so a bulk import doesn't query per row. With no entries yet anything is accepted
   async resolver(): Promise<ImportResolver> {
     const [cats, occs] = await Promise.all([this.list('CATEGORY'), this.list('OCCASION')]);
     const catBySlug = new Map(cats.map((c) => [c.slug, c.name]));
@@ -62,7 +56,7 @@ export class TaxonomyService {
     };
   }
 
-  /** A piece's category must be one of the active categories. Before any exist (fresh install) anything is accepted. */
+  // Must be an active category. Before any exist (fresh install) anything is accepted
   async requireCategory(value: string): Promise<string> {
     const { name, listEmpty } = await this.canonical('CATEGORY', value);
     if (listEmpty) return clean(value);
@@ -88,9 +82,9 @@ export class TaxonomyService {
     return out;
   }
 
-  // ── Admin ───────────────────────────────────────────────────────────────
+  // Admin
 
-  /** How many pieces use each entry, and the values pieces use that are not in the list yet. */
+  // How many pieces use each entry, and the values pieces use that are not in the list yet
   async usage(kind: TaxonomyKind) {
     const rows = await this.list(kind, false);
     const used = new Map<string, { value: string; count: number }>();
@@ -127,7 +121,7 @@ export class TaxonomyService {
     return this.prisma.discoverCategory.create({ data: { kind, name, slug, sortOrder: (last._max.sortOrder ?? -1) + 1 } });
   }
 
-  /** Renaming also renames it on every piece that uses it, so nothing is left pointing at the old name. */
+  // Renaming also renames it on every piece that uses it, so nothing is left pointing at the old name
   async update(id: string, input: { name?: string; isActive?: boolean }) {
     this.publicCache.clear();
     const entry = await this.prisma.discoverCategory.findUnique({ where: { id } });
@@ -159,7 +153,7 @@ export class TaxonomyService {
     return this.prisma.discoverCategory.update({ where: { id }, data });
   }
 
-  /** Puts the given entries in this order (the first gets 0, and so on). */
+  // Puts the given entries in this order (the first gets 0, and so on)
   async reorder(kind: TaxonomyKind, ids: string[]) {
     const rows = await this.prisma.discoverCategory.findMany({ where: { kind, id: { in: ids } }, select: { id: true } });
     if (rows.length !== ids.length) throw new BadRequestException('Some of those entries do not exist.');
@@ -168,7 +162,7 @@ export class TaxonomyService {
     return this.list(kind, false);
   }
 
-  /** Only an unused entry can be deleted; otherwise turn it off so pieces keep their label. */
+  // Only an unused entry can be deleted; otherwise turn it off so pieces keep their label
   async remove(id: string) {
     const entry = await this.prisma.discoverCategory.findUnique({ where: { id } });
     if (!entry) throw new NotFoundException('Not found.');
@@ -180,10 +174,10 @@ export class TaxonomyService {
     return { id };
   }
 
-  // ── Shopper side ────────────────────────────────────────────────────────
+  // Shopper side
 
-  /** Active categories in the admin's order with how many live pieces each has, for the Discover pills. */
-  /** Called when pieces change, so the pill counts follow the catalog straight away. */
+  // Active categories in the admin's order with how many live pieces each has, for the Discover pills
+  // Called when pieces change, so the pill counts follow the catalog straight away
   invalidatePublic() {
     this.publicCache.clear();
   }

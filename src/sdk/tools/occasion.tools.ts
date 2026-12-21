@@ -3,8 +3,7 @@ import { AgentTool } from './tool.types';
 const EVENT_TYPES = ['Wedding', 'Work / Meeting', 'Party / Night Out', 'Date Night', 'Casual Outing', 'Formal / Gala', 'Travel'];
 const DRESS_CODES = ['Casual', 'Smart Casual', 'Business', 'Formal', 'Black Tie'];
 
-/** Static reference-data tool (PRD §4.4 event/dress-code vocabulary) so the agent
- * can ground its output in Threadflank's actual taxonomy instead of inventing one. */
+// Our event and dress-code vocabulary, so the agent uses the real taxonomy instead of inventing one
 export function buildOccasionTools(): AgentTool[] {
   return [
     {

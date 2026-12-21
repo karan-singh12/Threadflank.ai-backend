@@ -9,7 +9,7 @@ import { AuthenticatedAdmin } from '../../../common/interfaces/admin-jwt-payload
 import { BrandManagementService } from './brand-management.service';
 import { AdminCatalogQueryDto, AdminCatalogStatusDto, GstDecisionDto, InviteOwnerDto, LookDecisionDto, ModerationReasonDto, RankingsQueryDto, SetPlanDto } from './brand-management.dto';
 
-/** Plan, GST, purchases, community moderation and rankings for one brand, or across brands. */
+// Plan, GST, purchases, moderation and rankings, for one brand or across brands
 @ApiTags('Admin Panel — Brand portal')
 @ApiBearerAuth()
 @Controller('admin-panel/brand-portal')
@@ -88,7 +88,7 @@ export class BrandManagementController {
   }
 }
 
-/** Every brand's pieces in one list, for browsing and moderation. */
+// Every brand's pieces in one list, for browsing and moderation
 @ApiTags('Admin Panel — Brand catalog')
 @ApiBearerAuth()
 @Controller('admin-panel/brand-catalog')

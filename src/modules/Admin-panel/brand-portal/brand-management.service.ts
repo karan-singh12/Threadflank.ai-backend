@@ -15,11 +15,8 @@ import { BrandAuthService } from '../../Brand-panel/auth/brand-auth.service';
 
 const DAY = 86_400_000;
 
-/**
- * The parts of brand management that came with the brand panel's later modules: plans, GST,
- * purchases, community moderation, rankings, and one catalog across every brand.
- * Every brand-specific call checks access first, so a BRAND_MANAGER only reaches their own brands.
- */
+// Plans, GST, purchases, moderation, rankings and the cross-brand catalog.
+// Every brand call checks access first, so a BRAND_MANAGER only reaches their own brands
 @Injectable()
 export class BrandManagementService {
   constructor(
@@ -38,9 +35,9 @@ export class BrandManagementService {
     return brand;
   }
 
-  // ── Plan, GST, notifications ───────────────────────────────────────────
+  // Plan, GST and notifications
 
-  /** Everything the admin brand page shows next to the basics. */
+  // Everything the admin brand page shows next to the basics
   async account(id: string, admin: AuthenticatedAdmin) {
     const b = await this.brand(id, admin);
     const plan = activePlan(b);
@@ -71,10 +68,7 @@ export class BrandManagementService {
     };
   }
 
-  /**
-   * Comps or corrects a plan without a payment: sets the plan for `days` from now, or back to Free.
-   * Credits are not touched (use the credits control for that).
-   */
+  // Sets or corrects a plan without payment, for `days` from now or back to Free. Credits aren't touched
   async setPlan(id: string, dto: SetPlanDto, admin: AuthenticatedAdmin) {
     const b = await this.brand(id, admin);
     const plan = findPlan(dto.plan);
@@ -92,7 +86,7 @@ export class BrandManagementService {
     return { plan: plan.id, until: planUntil?.toISOString() ?? null };
   }
 
-  /** Staff checked the GSTIN on the GST portal. The badge shows to shoppers once verified. */
+  // Staff checked the GSTIN on the GST portal, the badge shows to shoppers once verified
   async decideGst(id: string, dto: GstDecisionDto, admin: AuthenticatedAdmin) {
     const b = await this.brand(id, admin);
     if (dto.verified && !b.gstin) throw new BadRequestException('This brand has not added a GST number yet.');
@@ -111,7 +105,7 @@ export class BrandManagementService {
     return this.billing.invoice(id, paymentId);
   }
 
-  /** Gives a brand without a login its owner account and emails them a set-password link. */
+  // Creates the owner account for a brand without a login and emails a set-password link
   async inviteOwner(id: string, dto: InviteOwnerDto, admin: AuthenticatedAdmin) {
     await this.brand(id, admin);
     const owner = await this.brandAuth.inviteOwner(id, dto);
@@ -119,7 +113,7 @@ export class BrandManagementService {
     return owner;
   }
 
-  // ── Community moderation ───────────────────────────────────────────────
+  // Community moderation
 
   async community(id: string, admin: AuthenticatedAdmin) {
     await this.brand(id, admin);
@@ -143,7 +137,7 @@ export class BrandManagementService {
     return { id: reviewId, removed: true };
   }
 
-  /** Overrides the brand's decision on a shopper's look, e.g. to take down an approved one. */
+  // Overrides the brand's decision on a shopper's look, e.g. to take down an approved one
   async decideLook(id: string, lookId: string, dto: LookDecisionDto, admin: AuthenticatedAdmin) {
     await this.brand(id, admin);
     const { count } = await this.prisma.brandUgc.updateMany({ where: { id: lookId, brandId: id }, data: { status: dto.status, decidedAt: new Date() } });
@@ -160,9 +154,9 @@ export class BrandManagementService {
     return { id: updateId, removed: true };
   }
 
-  // ── Rankings ───────────────────────────────────────────────────────────
+  // Rankings
 
-  /** The month's standings with each brand's name, for the leaderboard page. Live for the current month. */
+  // The month's standings with brand names, live for the current month
   async rankings(month: string | undefined, admin: AuthenticatedAdmin) {
     const key = month && /^\d{4}-\d{2}$/.test(month) ? month : monthKey();
     const standings = await this.ranking.standings(key);
@@ -181,7 +175,7 @@ export class BrandManagementService {
     };
   }
 
-  // ── One catalog across every brand ─────────────────────────────────────
+  // Catalog across every brand
 
   async catalog(q: AdminCatalogQueryDto, admin: AuthenticatedAdmin) {
     const page = q.page ?? 1;
@@ -243,7 +237,7 @@ export class BrandManagementService {
     };
   }
 
-  /** Hides a live piece from shoppers (back to draft) or puts a hidden one back. Audit-logged with the reason. */
+  // Hides a live piece (back to draft) or restores a hidden one, audit-logged with the reason
   async setCatalogStatus(itemId: string, dto: AdminCatalogStatusDto, admin: AuthenticatedAdmin) {
     const item = await this.prisma.brandProduct.findUnique({ where: { id: itemId }, select: { id: true, brandId: true, status: true, publishedAt: true, title: true } });
     if (!item) throw new NotFoundException('Piece not found');

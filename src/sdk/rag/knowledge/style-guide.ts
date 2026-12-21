@@ -1,6 +1,5 @@
 import { RagDocument } from '../ingestion/loader';
 
-/** Pinecone namespace the Occasion Planner retrieves dress-code rules from. */
 export const STYLE_GUIDE_NAMESPACE = 'style';
 
 interface StyleGuideEntry {
@@ -9,13 +8,10 @@ interface StyleGuideEntry {
   text: string;
 }
 
-/**
- * Curated occasion / dress-code knowledge for the Occasion Planner (RAG source).
- * Each entry is one self-contained rule set so a single chunk carries the whole
- * rule. Edit here, then run `npm run rag:ingest:style` to re-index.
- */
+// Dress-code rules for the Occasion Planner. One entry per rule so a single chunk holds all of it.
+// After editing run npm run rag:ingest:style
 const STYLE_GUIDE: StyleGuideEntry[] = [
-  // ─── Indian wedding functions ───────────────────────────────────────────────
+  // Indian wedding functions
   {
     id: 'haldi',
     title: 'Haldi ceremony',
@@ -51,7 +47,7 @@ const STYLE_GUIDE: StyleGuideEntry[] = [
     title: 'Cocktail party',
     text: 'Evening, Western or fusion. Women: cocktail dress at or below knee, jumpsuit, co-ord set, saree gown, or a sleek saree with a modern blouse; metallics, black, wine, emerald. Men: suit or blazer with trousers, open collar or tie, loafers or oxfords; velvet or textured blazers for winter. Avoid casual denim, sneakers and daywear cottons.',
   },
-  // ─── Festive and religious ──────────────────────────────────────────────────
+  // Festive and religious
   {
     id: 'festive-diwali',
     title: 'Diwali / festive gathering',
@@ -72,7 +68,7 @@ const STYLE_GUIDE: StyleGuideEntry[] = [
     title: 'Funeral / condolence / prayer meet',
     text: 'Subdued and respectful. In Hindu, Sikh and Jain traditions wear white, off-white or very pale neutrals; in Christian and Western settings wear black, navy or charcoal. Simple cotton or linen, no embellishment, no bright colours, minimal or no jewellery and makeup. Men: plain white kurta-pyjama or dark suit; women: plain white or pastel salwar kameez or saree, or a dark modest dress.',
   },
-  // ─── Western dress codes ────────────────────────────────────────────────────
+  // Western dress codes
   {
     id: 'black-tie',
     title: 'Black tie',
@@ -108,7 +104,7 @@ const STYLE_GUIDE: StyleGuideEntry[] = [
     title: 'Party / night out',
     text: 'Evening, expressive. Women: mini or midi dress, satin or sequin top with trousers, co-ord set, jumpsuit; heels or statement boots. Men: printed or dark shirt, fitted t-shirt with blazer, dark jeans or trousers, clean sneakers or Chelsea boots. Black, metallics and bold colours; leave daytime cotton prints for the day.',
   },
-  // ─── Destination, travel and climate ────────────────────────────────────────
+  // Destination, travel and climate
   {
     id: 'beach-destination',
     title: 'Beach / destination wedding (Goa, Kerala, coastal)',
@@ -134,7 +130,7 @@ const STYLE_GUIDE: StyleGuideEntry[] = [
     title: 'Travel',
     text: 'Comfortable, wrinkle-resistant and layerable. Joggers or stretch trousers, breathable tees, a light jacket or shrug for cold flights, slip-on shoes for airport security. Pack mix-and-match pieces in a shared colour palette so fewer items make more outfits.',
   },
-  // ─── Cross-cutting rules ────────────────────────────────────────────────────
+  // Cross-cutting rules
   {
     id: 'guest-etiquette',
     title: 'Guest etiquette and colour rules',
@@ -147,7 +143,7 @@ const STYLE_GUIDE: StyleGuideEntry[] = [
   },
 ];
 
-/** Style guide entries as ingestable RAG documents (the title is part of the embedded text). */
+// The title is part of the embedded text
 export function styleGuideDocuments(): RagDocument[] {
   return STYLE_GUIDE.map((entry) => ({
     sourceType: 'style-guide',

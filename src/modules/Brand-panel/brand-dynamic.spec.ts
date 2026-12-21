@@ -6,7 +6,7 @@ import { BrandDropsService } from './drops/brand-drops.service';
 import { publicSocialLinks, toPublicBrand } from '../Admin-panel/brands/public-brand';
 import { candidatesFromBrand } from './catalog/post-catalog';
 
-/** The admin lists are not under test here: accept whatever category and occasions come in. */
+// The admin lists are not under test here: accept whatever category and occasions come in
 const passthrough: any = { requireCategory: async (v: string) => v, requireOccasions: async (v: string[]) => v, invalidatePublic: () => undefined };
 
 const at = (n: number) => new Date(2026, 0, 1, 0, 0, n);

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AdminRole } from '@prisma/client';
 import { AdminAuthGuard } from '../admin-auth/guards/admin-auth.guard';
@@ -6,7 +6,7 @@ import { AdminRolesGuard } from '../admin-auth/guards/admin-roles.guard';
 import { AdminRoles } from '../../../common/decorators/admin-roles.decorator';
 import { CurrentAdmin } from '../../../common/decorators/current-admin.decorator';
 import { AuthenticatedAdmin } from '../../../common/interfaces/admin-jwt-payload.interface';
-import { WidgetService, type WidgetSessionInput } from './widget.service';
+import { WidgetService } from './widget.service';
 
 @ApiTags('Admin Panel — Try-on widget')
 @ApiBearerAuth()

@@ -3,7 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { BrandPostsService } from '../../modules/Admin-panel/brand-posts/brand-posts.service';
 import { AppLogger } from '../../shared/logger/logger.service';
 
-/** Flips due SCHEDULED brand posts to PUBLISHED. Mirrors LogCleanupProcessor's shape. */
+// Publishes brand posts once their scheduled time has passed
 @Injectable()
 export class BrandPostSchedulerProcessor {
   private readonly logger = new AppLogger();

@@ -4,13 +4,8 @@ import { downloadStored } from '../storage/r2-objects';
 
 type Inline = { mimeType: string; data: string };
 
-/**
- * Gemini image generation provider.
- *
- * Uses the Gemini generateContent API with responseModalities=["IMAGE"].
- * Accepts data URIs or public HTTPS URLs as reference images.
- * Optimized for fashion model photography & virtual try-on.
- */
+// Gemini image generation (generateContent with IMAGE output).
+// Reference images can be data URIs or public https URLs
 @Injectable()
 export class GeminiImageProvider implements ImageProvider {
     private readonly logger = new Logger(GeminiImageProvider.name);
@@ -21,14 +16,14 @@ export class GeminiImageProvider implements ImageProvider {
 
     private get model(): string {
         const configured = process.env.GEMINI_IMAGE_MODEL?.trim();
-        // Discard deprecated experimental models that return 404
+        // Old experimental models return 404
         if (!configured || configured === 'gemini-2.0-flash-exp') {
             return 'gemini-2.5-flash-image';
         }
         return configured;
     }
 
-    /** GEMINI_IMAGE_SIZE: '1K' | '2K' | '4K' (default 2K); set to 'off' to omit. */
+    // GEMINI_IMAGE_SIZE: 1K | 2K | 4K (default 2K), or off to omit it
     private get imageSize(): string {
         const v = (process.env.GEMINI_IMAGE_SIZE ?? '2K').trim().toUpperCase();
         return v === 'OFF' ? '' : v;
@@ -45,13 +40,11 @@ export class GeminiImageProvider implements ImageProvider {
 
         const parts: unknown[] = [];
 
-        // Prepend reference images as inlineData parts
         for (const src of job.images ?? []) {
             const inline = await this.toInline(src);
             parts.push({ inlineData: inline });
         }
 
-        // Format prompt for high-fidelity fashion generation if needed
         let promptText = job.prompt;
         if (job.images && job.images.length > 1 && !promptText.toLowerCase().includes('image 1')) {
             promptText = `Reference images: Image 1 is the base subject/person, and subsequent images are the target garments/items. ${promptText}`;
@@ -82,8 +75,8 @@ export class GeminiImageProvider implements ImageProvider {
                             responseModalities: ['IMAGE'],
                             imageConfig: {
                                 aspectRatio: job.aspectRatio ?? '3:4',
-                                // Higher output resolution gives the face more pixels, which is what
-                                // keeps likeness in full-body shots. Only Gemini 3 image models accept it.
+                                // More output pixels keep the face's likeness in full-body shots.
+                                // Only Gemini 3 image models accept this
                                 ...(this.imageSize && /^gemini-3/.test(modelToTry) ? { imageSize: this.imageSize } : {}),
                             },
                         },
@@ -103,7 +96,7 @@ export class GeminiImageProvider implements ImageProvider {
                         res.status === 429 ||
                         /RESOURCE_EXHAUSTED|insufficient_quota/.test(body);
 
-                    // If 404, try next candidate model
+                    // 404, try the next model
                     if (res.status === 404 && modelToTry !== uniqueModels[uniqueModels.length - 1]) {
                         this.logger.warn(`Model ${modelToTry} returned 404, attempting fallback model...`);
                         continue;
@@ -149,13 +142,11 @@ export class GeminiImageProvider implements ImageProvider {
         throw lastError;
     }
 
-    // ── Input helpers ──────────────────────────────────────────────────────────
-
     private async toInline(src: string): Promise<Inline> {
         const match = /^data:(image\/[a-z+.-]+);base64,(.+)$/i.exec(src);
         if (match) return { mimeType: match[1], data: match[2] };
 
-        // URL — download (our own R2 files with the bucket credentials) and encode
+        // Our own R2 files are read with the bucket credentials
         try {
             const file = await downloadStored(src, {
                 headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OutfitChecker/1.0)' },

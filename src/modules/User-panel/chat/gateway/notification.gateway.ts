@@ -4,6 +4,7 @@ import {
   OnGatewayInit,
 } from "@nestjs/websockets";
 import { Server } from "socket.io";
+import { Logger } from "@nestjs/common";
 
 @WebSocketGateway({
   cors: { origin: "*" },
@@ -14,10 +15,9 @@ export class NotificationGateway implements OnGatewayInit {
   server: Server;
 
   afterInit() {
-    console.log("✅ NotificationGateway initialized.");
+    new Logger(NotificationGateway.name).log("Notification gateway ready");
   }
 
-  // Helper method to send targeted events
   sendNotification(userId: string, event: string, payload: any) {
     this.server.to(`user:${userId}`).emit(event, payload);
   }

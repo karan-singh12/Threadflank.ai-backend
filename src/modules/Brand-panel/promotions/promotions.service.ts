@@ -20,7 +20,7 @@ type OfferRow = { id: string; kind: string; title: string; code: string | null; 
 
 const statusOf = (o: Pick<OfferRow, 'startsAt' | 'endsAt' | 'isActive'>, now = Date.now()) => (!o.isActive ? 'off' : now < o.startsAt.getTime() ? 'scheduled' : now < o.endsAt.getTime() ? 'live' : 'ended');
 
-/** "20% off" / "₹500 off" / "Flash sale". */
+// "20% off" / "₹500 off" / "Flash sale"
 export function offerLabel(o: Pick<OfferRow, 'kind' | 'percentOff' | 'amountOff'>) {
   if (o.percentOff) return `${o.percentOff}% off`;
   if (o.amountOff) return `₹${o.amountOff.toLocaleString('en-IN')} off`;
@@ -43,11 +43,8 @@ const view = (o: OfferRow) => ({
   copies: o.copies,
 });
 
-/**
- * Promotions (blueprint 3.10): discount codes and flash sales shown on the brand's store and pieces,
- * and a report of what sponsored slots and offers brought in. Sponsored slots themselves are the
- * runway auction (Bidding); they are labelled Sponsored and never touch the monthly ranking.
- */
+// Discount codes and flash sales, plus a report on sponsored slots and offers.
+// Sponsored slots are the runway auction, always labelled and never part of the ranking
 @Injectable()
 export class PromotionsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -97,9 +94,9 @@ export class PromotionsService {
     return view(await this.prisma.brandOffer.update({ where: { id }, data: { ...data, ...(input.isActive !== undefined ? { isActive: input.isActive } : {}) } }));
   }
 
-  // ── Shoppers ───────────────────────────────────────────────────────────
+  // Shoppers
 
-  /** Offers running now for a brand's store, soonest-ending first. */
+  // Offers running now for a brand's store, soonest-ending first
   async liveFor(brandId: string) {
     const now = new Date();
     const rows = await this.prisma.brandOffer.findMany({ where: { brandId, isActive: true, startsAt: { lte: now }, endsAt: { gt: now } }, orderBy: { endsAt: 'asc' }, take: MAX_LIVE_OFFERS });
@@ -112,19 +109,16 @@ export class PromotionsService {
     return this.liveFor(b.id);
   }
 
-  /** A shopper copied a code: counted for the brand's report. */
+  // A shopper copied a code: counted for the brand's report
   async copied(offerId: string) {
     await this.prisma.brandOffer.updateMany({ where: { id: offerId, isActive: true }, data: { copies: { increment: 1 } } });
     return { counted: true };
   }
 
-  // ── Report ─────────────────────────────────────────────────────────────
+  // Report
 
-  /**
-   * What promotions brought in: each won sponsored slot (what it cost, and the brand's views, try-ons
-   * and click-outs in the 30 days after the auction closed, when it was shown) and each offer (code
-   * copies, and try-ons and click-outs on its pieces while it ran).
-   */
+  // Each won slot (cost, plus views, try-ons and click-outs in the 30 days after) and each offer
+  // (code copies, try-ons and click-outs while it ran)
   async report(brandId: string) {
     const [slots, offers] = await Promise.all([
       this.prisma.bidSlot.findMany({ where: { winnerBrandId: brandId }, include: { cycle: { select: { label: true, endsAt: true, closedAt: true } } }, orderBy: { cycle: { endsAt: 'desc' } }, take: 12 }),

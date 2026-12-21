@@ -11,12 +11,12 @@ export class BrandPortalFilterDto extends PaginationQueryDto {
   @IsEnum(BrandStatus)
   status?: BrandStatus;
 
-  /** pending = a GSTIN is on file and not yet checked. */
+  // pending means a GSTIN is on file but not checked yet
   @IsOptional()
   @IsIn(['pending', 'verified', 'none'])
   gst?: 'pending' | 'verified' | 'none';
 
-  /** The stored plan; a lapsed paid plan still matches its name here. */
+  // The stored plan, a lapsed paid plan still matches its name
   @IsOptional()
   @IsIn(['FREE', 'GROWTH', 'PRO'])
   plan?: 'FREE' | 'GROWTH' | 'PRO';
@@ -32,7 +32,7 @@ export class VerificationDecisionDto {
   @IsEnum(VerificationAction)
   action!: VerificationAction;
 
-  /** Required for reject and suspend; shown to the brand in the email. */
+  // Required for reject and suspend, shown to the brand in the email
   @IsOptional()
   @IsString()
   @MaxLength(500)
@@ -44,7 +44,7 @@ export class SetAccountActiveDto {
   isActive!: boolean;
 }
 
-/** Send exactly one of delta (add or remove) or set (exact balance). A reason is always required. */
+// Send exactly one of delta or set. A reason is always required
 export class AdjustCreditsDto {
   @IsOptional()
   @IsInt()

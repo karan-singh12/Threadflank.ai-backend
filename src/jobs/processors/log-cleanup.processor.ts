@@ -9,7 +9,7 @@ export class LogCleanupProcessor {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  // Runs once a day at midnight to delete logs older than 2 days
+  // Daily at midnight, deletes logs older than 2 days
   @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
   async handleLogCleanup() {
     const twoDaysAgo = new Date();

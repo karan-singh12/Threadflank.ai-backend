@@ -15,7 +15,7 @@ import { ContentStatus, Prisma } from '@prisma/client';
 type CommentRow = { id: string; postId: string; userId: string; content: string; createdAt: Date };
 type CommentAuthor = { id: string; username: string; avatar: string | null };
 
-/** What the app feed needs per post: brand, counts, stock variants and the two newest comments. */
+// What the feed needs per post: brand, counts, stock variants and the two newest comments
 const PUBLIC_POST_INCLUDE = {
   brand: { select: { id: true, name: true, slug: true, logoUrl: true, isVerified: true } },
   _count: { select: { likes: true, comments: true } },
@@ -34,7 +34,7 @@ const withAuthor = (c: CommentRow, authors: Map<string, CommentAuthor>) => ({
   user: authors.get(c.userId) ?? { id: c.userId, username: 'member', avatar: null },
 });
 
-/** A saved look needs an occasion; map the post's feed category onto the look occasions. */
+// A saved look needs an occasion, so map the post's feed category onto one
 function occasionFor(category?: string | null) {
   const c = (category ?? '').toLowerCase();
   if (c.includes('formal')) return 'formal';
@@ -103,7 +103,7 @@ export class BrandPostsService {
       this.prisma.brandPost.count({ where }),
     ]);
 
-    // Saves are Saved looks made from the post's image (see toggleSave).
+    // Saves are Saved looks made from the post's image (see toggleSave)
     const images = rows.map((p) => firstImage(p.images)).filter((i): i is string => Boolean(i));
     const saves = images.length
       ? await this.prisma.look.groupBy({ by: ['image'], where: { image: { in: images } }, _count: { _all: true } })
@@ -122,14 +122,13 @@ export class BrandPostsService {
     return { posts, meta: buildPaginationMeta(total, page, limit) };
   }
 
-  /** Counts a share from the app. */
   async recordShare(postId: string) {
     await this.findPublished(postId);
     const post = await this.prisma.brandPost.update({ where: { id: postId }, data: { sharesCount: { increment: 1 } }, select: { sharesCount: true } });
     return { sharesCount: post.sharesCount };
   }
 
-  /** Comments on a post for moderation, newest first, with each author's email. */
+  // For moderation, newest first, with each author's email
   async adminListComments(postId: string, admin: AuthenticatedAdmin, page = 1, limit = 50) {
     const post = await this.findOne(postId);
     await this.brandAccess.assertAccess(admin, post.brandId);
@@ -146,7 +145,6 @@ export class BrandPostsService {
     return { comments: comments.map((c) => ({ ...c, user: byId.get(c.userId) ?? null })), meta: buildPaginationMeta(total, page, take) };
   }
 
-  /** Removes any comment on a post the admin can manage. */
   async adminDeleteComment(postId: string, commentId: string, admin: AuthenticatedAdmin) {
     const post = await this.findOne(postId);
     await this.brandAccess.assertAccess(admin, post.brandId);
@@ -194,7 +192,7 @@ export class BrandPostsService {
     return { posts: postsWithEngagement, meta: buildPaginationMeta(total, page, limit) };
   }
 
-  /** One published post in the same shape as the feed, for the public post page and share links. */
+  // One published post in feed shape, for the public post page and share links
   async findOnePublic(id: string, userId?: string) {
     const found = await this.prisma.brandPost.findFirst({
       where: { id, isDeleted: false, status: ContentStatus.PUBLISHED },
@@ -206,10 +204,7 @@ export class BrandPostsService {
     return { ...post, likesCount: _count.likes, commentsCount: _count.comments, ...engagement(post.id) };
   }
 
-  /**
-   * Per-post engagement for the viewer: whether they liked or saved it, and the two
-   * newest comments as a preview (the feed shows them under each post).
-   */
+  // Whether the viewer liked or saved each post, and the two newest comments as a preview
   private async engagementFor(posts: { id: string; images: unknown; comments: CommentRow[] }[], userId?: string) {
     const ids = posts.map((p) => p.id);
     const images = posts.map((p) => firstImage(p.images)).filter((i): i is string => Boolean(i));
@@ -232,13 +227,13 @@ export class BrandPostsService {
       return {
         likedByMe: liked.has(postId),
         savedByMe: saved.has(firstImage(post?.images) ?? ''),
-        // Fetched newest-first; shown oldest-first like a thread.
+        // Fetched newest first, shown oldest first like a thread
         latestComments: (post?.comments ?? []).map((c) => withAuthor(c, authors)).reverse(),
       };
     };
   }
 
-  /** Public author fields only: comments are visible to everyone, so emails are never exposed. */
+  // Comments are public, so only public author fields, never emails
   private async authorsById(userIds: string[]): Promise<Map<string, CommentAuthor>> {
     if (userIds.length === 0) return new Map();
     const users = await this.prisma.user.findMany({
@@ -333,9 +328,9 @@ export class BrandPostsService {
     return updated;
   }
 
-  // ─── End-user engagement (Discover feed likes/comments, PRD §4.5) ─────────
+  // Shopper engagement (Discover likes and comments)
 
-  /** Engagement only applies to posts users can actually see. */
+  // Only posts users can actually see
   private async findPublished(id: string) {
     const post = await this.prisma.brandPost.findFirst({
       where: { id, isDeleted: false, status: ContentStatus.PUBLISHED },
@@ -352,7 +347,7 @@ export class BrandPostsService {
     if (existing) {
       await this.prisma.brandPostLike.delete({ where: { postId_userId: { postId, userId } } });
     } else {
-      // A double tap can race two creates; the unique (postId, userId) index makes the second a no-op.
+      // A double tap can race two creates, the unique (postId, userId) index makes the second a no-op
       await this.prisma.brandPostLike.createMany({ data: [{ postId, userId }], skipDuplicates: true });
     }
     const likesCount = await this.prisma.brandPostLike.count({ where: { postId } });
@@ -372,7 +367,6 @@ export class BrandPostsService {
     return comments.map((c) => withAuthor(c, authors));
   }
 
-  /** Users can remove their own comments. */
   async deleteComment(postId: string, commentId: string, userId: string) {
     const comment = await this.prisma.brandPostComment.findFirst({ where: { id: commentId, postId } });
     if (!comment) throw new NotFoundException('Comment not found');
@@ -381,11 +375,8 @@ export class BrandPostsService {
     return { deleted: true, commentsCount: await this.prisma.brandPostComment.count({ where: { postId } }) };
   }
 
-  /**
-   * Bookmarking a brand post saves it to the user's Saved looks, so it sits next to
-   * their own looks and opens straight in Drape. The look is matched by image, so
-   * saving again removes it.
-   */
+  // Saving a brand post adds it to Saved looks, next to the user's own looks and ready for Drape.
+  // Matched by image, so saving again removes it
   async toggleSave(postId: string, userId: string) {
     const post = await this.findPublished(postId);
     const image = firstImage(post.images);
@@ -413,7 +404,7 @@ export class BrandPostsService {
     return { saved: true, lookId: look.id };
   }
 
-  /** Called by the scheduler job — not admin-scoped, runs as the system. */
+  // Called by the scheduler job, runs as the system
   async publishDueScheduledPosts(): Promise<number> {
     const due = await this.prisma.brandPost.findMany({
       where: { status: ContentStatus.SCHEDULED, scheduledAt: { lte: new Date() }, isDeleted: false },

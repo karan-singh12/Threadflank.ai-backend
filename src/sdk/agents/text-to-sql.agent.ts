@@ -9,13 +9,13 @@ import { schemaPrompt, sqlSystemPrompt } from '../sql/sql-schema';
 
 export interface SqlAnswer {
   question: string;
-  /** The statement that actually ran, LIMIT included. Null when nothing was allowed to run. */
+  // The statement that ran, LIMIT included. Null when nothing was allowed to run
   sql: string | null;
   rows: Record<string, unknown>[];
   rowCount: number;
-  /** How many times the model had to be asked; 1 means it was right first time. */
+  // 1 means the model was right the first time
   attempts: number;
-  /** Set when no query ran: the guard's reason, the database's error, or UNANSWERABLE. */
+  // Set when no query ran: the guard's reason, the database error, or UNANSWERABLE
   refusal?: string;
   provider?: string;
   model?: string;
@@ -23,15 +23,9 @@ export interface SqlAnswer {
 
 const MAX_ATTEMPTS = 2;
 
-/**
- * Natural language in, read-only rows out.
- *
- * The model is the least trusted part of this: everything it writes goes through the lexical
- * guard and then a read-only transaction before it reaches data. When either refuses, the reason
- * is handed back to the model once — most failures are a quoted-identifier slip it fixes
- * immediately — and after that the question is simply unanswered. A wrong answer here would be
- * worse than none, so there is no "best effort" path.
- */
+// Question in, read-only rows out. Everything the model writes passes the SQL guard and then
+// a read-only transaction. A refusal is handed back to the model once (usually a quoting slip),
+// after that the question stays unanswered, since a wrong answer is worse than none
 @Injectable()
 export class TextToSqlAgent {
   constructor(
@@ -55,7 +49,7 @@ export class TextToSqlAgent {
       const response = await this.router.execute({
         taskType: 'agentic-reasoning',
         messages,
-        // A data question has one right answer; sampling only invents column names.
+        // A data question has one right answer, sampling only invents column names
         temperature: 0,
         requestedBy: opts.requestedBy,
         override: opts.override,

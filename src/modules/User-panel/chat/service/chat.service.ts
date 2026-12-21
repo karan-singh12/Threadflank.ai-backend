@@ -6,16 +6,15 @@ import {
   ConflictException,
 } from "@nestjs/common";
 import { PrismaService } from "../../../../prisma/prisma.service";
-import { GroupRole, FriendshipStatus } from "@prisma/client";
+import { GroupRole } from "@prisma/client";
 import { SendMessageDto, CreateGroupDto, UpdateGroupDto } from "../dto";
 
 @Injectable()
 export class ChatService {
   constructor(public readonly prisma: PrismaService) {}
 
-  // ─── One-to-One Conversations ──────────────────────────────────────────────
+  // 1:1 conversations
 
-  /** Get or create a 1:1 conversation between two users */
   async getOrCreateConversation(userAId: string, userBId: string) {
     if (userAId === userBId) {
       throw new BadRequestException({
@@ -25,7 +24,6 @@ export class ChatService {
       });
     }
 
-    // Verify both users exist
     const users = await this.prisma.user.findMany({
       where: { id: { in: [userAId, userBId] } },
     });
@@ -57,7 +55,7 @@ export class ChatService {
       });
     }
 
-    // Reset deleted flags if it was previously soft deleted
+    // Restore it if it was soft-deleted
     const isUserA = conversation.userAId === userAId;
     if ((isUserA && conversation.isDeletedA) || (!isUserA && conversation.isDeletedB)) {
       await this.prisma.conversation.update({
@@ -72,7 +70,6 @@ export class ChatService {
     return conversation;
   }
 
-  /** Get conversation details by id, verifying participation */
   async getConversationById(conversationId: string, userId: string) {
     const conversation = await this.prisma.conversation.findUnique({
       where: { id: conversationId },
@@ -110,7 +107,7 @@ export class ChatService {
     return conversation;
   }
 
-  /** Get user's conversation list (sidebar), sorted by lastMessageAt */
+  // Sidebar list, newest message first
   async getUserConversations(userId: string) {
     const conversations = await this.prisma.conversation.findMany({
       where: {
@@ -152,7 +149,7 @@ export class ChatService {
     });
   }
 
-  /** Soft delete conversation for a specific user */
+  // Soft delete, only for this user
   async deleteConversation(conversationId: string, userId: string) {
     const conv = await this.getConversationById(conversationId, userId);
     const isUserA = conv.userAId === userId;
@@ -168,7 +165,6 @@ export class ChatService {
     return { success: true, message: "Conversation deleted successfully" };
   }
 
-  /** Archive or unarchive conversation */
   async archiveConversation(conversationId: string, userId: string, isArchived: boolean) {
     const conv = await this.getConversationById(conversationId, userId);
     const isUserA = conv.userAId === userId;
@@ -184,7 +180,6 @@ export class ChatService {
     return { success: true, message: isArchived ? "Conversation archived" : "Conversation unarchived" };
   }
 
-  /** Mute or unmute conversation */
   async muteConversation(conversationId: string, userId: string, isMuted: boolean) {
     const conv = await this.getConversationById(conversationId, userId);
     const isUserA = conv.userAId === userId;
@@ -200,7 +195,6 @@ export class ChatService {
     return { success: true, message: isMuted ? "Conversation muted" : "Conversation unmuted" };
   }
 
-  /** Pin or unpin conversation */
   async pinConversation(conversationId: string, userId: string, isPinned: boolean) {
     const conv = await this.getConversationById(conversationId, userId);
     const isUserA = conv.userAId === userId;
@@ -216,13 +210,12 @@ export class ChatService {
     return { success: true, message: isPinned ? "Conversation pinned" : "Conversation unpinned" };
   }
 
-  // ─── Group Conversations ────────────────────────────────────────────────────
+  // Groups
 
-  /** Create a group conversation, creator becomes ADMIN */
+  // The creator becomes ADMIN
   async createGroup(creatorId: string, dto: CreateGroupDto) {
     const allMemberIds = Array.from(new Set([creatorId, ...dto.memberIds]));
 
-    // Check if other members exist
     const users = await this.prisma.user.findMany({
       where: { id: { in: allMemberIds } },
     });
@@ -261,7 +254,6 @@ export class ChatService {
     });
   }
 
-  /** Get user's groups, sorted by lastMessageAt */
   async getUserGroups(userId: string) {
     const memberships = await this.prisma.groupMember.findMany({
       where: { userId, group: { isDeleted: false } },
@@ -306,7 +298,6 @@ export class ChatService {
     });
   }
 
-  /** Get group details, verifying membership */
   async getGroupById(groupId: string, userId: string) {
     const group = await this.prisma.groupConversation.findUnique({
       where: { id: groupId },
@@ -339,7 +330,7 @@ export class ChatService {
     return group;
   }
 
-  /** Update group properties (requires ADMIN role) */
+  // ADMIN only
   async updateGroup(groupId: string, userId: string, dto: UpdateGroupDto) {
     await this.verifyGroupRole(groupId, userId, [GroupRole.ADMIN]);
 
@@ -351,7 +342,7 @@ export class ChatService {
     return updated;
   }
 
-  /** Delete group (requires ADMIN role) */
+  // ADMIN only
   async deleteGroup(groupId: string, userId: string) {
     await this.verifyGroupRole(groupId, userId, [GroupRole.ADMIN]);
 
@@ -363,7 +354,6 @@ export class ChatService {
     return { success: true, message: "Group deleted successfully" };
   }
 
-  /** Leave group */
   async leaveGroup(groupId: string, userId: string) {
     const group = await this.getGroupById(groupId, userId);
     const membership = group.members.find((m) => m.userId === userId);
@@ -373,12 +363,11 @@ export class ChatService {
     }
 
     await this.prisma.$transaction(async (tx) => {
-      // Delete membership
       await tx.groupMember.delete({
         where: { groupId_userId: { groupId, userId } },
       });
 
-      // If user was the last member, soft-delete group
+      // Last member left, soft-delete the group
       if (group.members.length === 1) {
         await tx.groupConversation.update({
           where: { id: groupId },
@@ -387,7 +376,7 @@ export class ChatService {
         return;
       }
 
-      // If user was the only ADMIN, promote another member to ADMIN
+      // The only ADMIN left, promote someone else
       if (membership.role === GroupRole.ADMIN) {
         const otherAdmins = group.members.filter((m) => m.userId !== userId && m.role === GroupRole.ADMIN);
         if (otherAdmins.length === 0) {
@@ -405,11 +394,10 @@ export class ChatService {
     return { success: true, message: "Left group successfully" };
   }
 
-  /** Add members to a group (requires ADMIN) */
+  // ADMIN only
   async addGroupMembers(groupId: string, adminId: string, memberIds: string[]) {
     await this.verifyGroupRole(groupId, adminId, [GroupRole.ADMIN]);
 
-    // Check if new members exist
     const users = await this.prisma.user.findMany({
       where: { id: { in: memberIds } },
     });
@@ -417,7 +405,6 @@ export class ChatService {
       throw new NotFoundException("One or more target users do not exist");
     }
 
-    // Check for existing members
     const existing = await this.prisma.groupMember.findMany({
       where: { groupId, userId: { in: memberIds } },
     });
@@ -436,7 +423,7 @@ export class ChatService {
     return { success: true, message: "Members added successfully" };
   }
 
-  /** Remove member from a group (requires ADMIN) */
+  // ADMIN only
   async removeGroupMember(groupId: string, adminId: string, targetUserId: string) {
     await this.verifyGroupRole(groupId, adminId, [GroupRole.ADMIN]);
 
@@ -458,7 +445,7 @@ export class ChatService {
     return { success: true, message: "Member removed successfully" };
   }
 
-  /** Promote/Demote group member (requires ADMIN) */
+  // Promote or demote a member, ADMIN only
   async updateMemberRole(groupId: string, adminId: string, targetUserId: string, role: GroupRole) {
     await this.verifyGroupRole(groupId, adminId, [GroupRole.ADMIN]);
 
@@ -477,13 +464,10 @@ export class ChatService {
     return { success: true, message: `Member role updated to ${role}` };
   }
 
-  // ─── Messages ──────────────────────────────────────────────────────────────
+  // Messages
 
-  /**
-   * Fast message create — single DB query, no pre-flight membership check.
-   * Security: socket connection already verified JWT; room join enforces access.
-   * lastMessageAt is updated asynchronously after broadcast to avoid blocking.
-   */
+  // One query and no membership check: the socket already verified the JWT and joining
+  // the room checked access. lastMessageAt is updated after the broadcast
   async sendMessage(senderId: string, dto: SendMessageDto) {
     const { conversationId, groupId, content, replyToMessageId, attachmentUrl, attachmentType, metadata } = dto;
 
@@ -494,7 +478,6 @@ export class ChatService {
       throw new BadRequestException("Message cannot belong to both conversation and group");
     }
 
-    // Single query: create the message and embed conversation participant IDs
     const message = await this.prisma.message.create({
       data: {
         senderId,
@@ -508,14 +491,14 @@ export class ChatService {
       },
       include: {
         sender: { select: { id: true, username: true, email: true, avatar: true } },
-        // Embed participant IDs so the gateway needs zero extra queries for broadcast
+        // Member ids ride along so the gateway can broadcast without another query
         conversation: conversationId
           ? { select: { userAId: true, userBId: true } }
           : false,
       },
     });
 
-    // Update sidebar ordering asynchronously — does NOT block the broadcast
+    // Sidebar ordering, doesn't block the broadcast
     if (conversationId) {
       this.prisma.conversation
         .update({
@@ -540,7 +523,6 @@ export class ChatService {
     return message;
   }
 
-  /** Edit a message */
   async editMessage(messageId: string, senderId: string, content: string) {
     const msg = await this.prisma.message.findUnique({
       where: { id: messageId },
@@ -571,7 +553,6 @@ export class ChatService {
     return updated;
   }
 
-  /** Soft-delete a message */
   async deleteMessage(messageId: string, userId: string) {
     const msg = await this.prisma.message.findUnique({
       where: { id: messageId },
@@ -581,7 +562,7 @@ export class ChatService {
       throw new NotFoundException("Message not found");
     }
 
-    // Verify authority (sender of message, or admin if it is a group message)
+    // The sender, or a group admin
     let isAuthorized = msg.senderId === userId;
     if (!isAuthorized && msg.groupId) {
       const groupAdmin = await this.prisma.groupMember.findUnique({
@@ -604,7 +585,6 @@ export class ChatService {
     return softDeleted;
   }
 
-  /** Get paginated messages for 1:1 conversation */
   async getConversationMessages(
     conversationId: string,
     userId: string,
@@ -617,7 +597,6 @@ export class ChatService {
     return this.paginateMessages({ conversationId }, take, cursor, before, after);
   }
 
-  /** Get paginated messages for a group */
   async getGroupMessages(
     groupId: string,
     userId: string,
@@ -630,7 +609,7 @@ export class ChatService {
     return this.paginateMessages({ groupId }, take, cursor, before, after);
   }
 
-  /** Soft-delete filtering cursor pagination algorithm */
+  // Cursor pagination that skips soft-deleted messages
   private async paginateMessages(
     whereClause: { conversationId?: string; groupId?: string },
     take = 50,
@@ -638,12 +617,10 @@ export class ChatService {
     before?: string,
     after?: string
   ) {
-    // Default (no cursor/before/after) and `before` both mean "give me the
-    // page of messages ending at some point" — fetched newest-first so `take`
-    // limits to the most recent N, then reversed back to ascending for display.
-    // `cursor`/`after` mean "the page starting just after this point" — already
-    // ascending, no reverse needed. This lets the client always land on the
-    // latest messages first, then page older history via `before=<oldestId>`.
+    // No cursor or `before`: the page ending at that point, fetched newest first so `take`
+    // gets the latest N, then reversed to ascending. `cursor` or `after`: the page right after
+    // that point, already ascending. So clients land on the latest messages and page back
+    // with before=<oldestId>
     const queryOptions: any = {
       where: {
         ...whereClause,
@@ -686,7 +663,7 @@ export class ChatService {
       messages.reverse();
     }
 
-    // Mask deleted message contents
+    // Hide the content of deleted messages
     return messages.map((m) => {
       if (m.deletedAt) {
         return {
@@ -701,11 +678,9 @@ export class ChatService {
     });
   }
 
-  // ─── Reactions & Receipts ──────────────────────────────────────────────────
+  // Reactions and receipts
 
-  /** Add or update reaction */
   async addReaction(messageId: string, userId: string, emoji: string) {
-    // Check message existence & access
     const msg = await this.prisma.message.findUnique({ where: { id: messageId } });
     if (!msg) throw new NotFoundException("Message not found");
 
@@ -724,7 +699,6 @@ export class ChatService {
     return reaction;
   }
 
-  /** Remove emoji reaction */
   async removeReaction(messageId: string, userId: string, emoji: string) {
     const reaction = await this.prisma.messageReaction.findUnique({
       where: { messageId_userId_emoji: { messageId, userId, emoji } },
@@ -738,7 +712,6 @@ export class ChatService {
     return { success: true };
   }
 
-  /** Mark message as delivered */
   async markAsDelivered(messageId: string, userId: string) {
     const msg = await this.prisma.message.findUnique({ where: { id: messageId } });
     if (!msg) throw new NotFoundException("Message not found");
@@ -750,7 +723,6 @@ export class ChatService {
     });
   }
 
-  /** Mark message as read */
   async markAsRead(messageId: string, userId: string) {
     const msg = await this.prisma.message.findUnique({ where: { id: messageId } });
     if (!msg) throw new NotFoundException("Message not found");
@@ -762,14 +734,14 @@ export class ChatService {
     });
   }
 
-  // ─── Search ───
+  // Search
 
-  /** Unified case-insensitive search for users, groups, and message contents */
+  // Case-insensitive search over people, groups and messages
   async search(userId: string, query: string) {
     const cleanQuery = query.trim().toLowerCase();
     if (!cleanQuery) return { users: [], groups: [], messages: [] };
 
-    // Search Users (friends or suggestions)
+    // Friends or suggestions
     const users = await this.prisma.user.findMany({
       where: {
         OR: [
@@ -782,7 +754,7 @@ export class ChatService {
       take: 10,
     });
 
-    // Search groups user belongs to
+    // Groups the user is in
     const groups = await this.prisma.groupConversation.findMany({
       where: {
         name: { contains: cleanQuery, mode: "insensitive" },
@@ -792,7 +764,7 @@ export class ChatService {
       take: 10,
     });
 
-    // Search messages in conversations/groups user belongs to
+    // Messages in the user's conversations and groups
     const messages = await this.prisma.message.findMany({
       where: {
         content: { contains: cleanQuery, mode: "insensitive" },
@@ -811,7 +783,7 @@ export class ChatService {
     return { users, groups, messages };
   }
 
-  // ─── Helpers ───
+  // Helpers
 
   private async verifyGroupRole(groupId: string, userId: string, allowedRoles: GroupRole[]) {
     const member = await this.prisma.groupMember.findUnique({

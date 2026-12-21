@@ -19,11 +19,8 @@ async function getJson(url: string): Promise<{ ok: boolean; status: number; body
   }
 }
 
-/**
- * Imports (or re-syncs) a brand's catalog from its Shopify or WooCommerce store, through the same
- * checks as a CSV import: admin categories, plan limits, and a reason for every row that fails.
- * Pieces are matched by SKU and remember their store and id, so running it again updates them.
- */
+// Imports or re-syncs a catalog from Shopify or WooCommerce with the same checks as a CSV import.
+// Pieces are matched by SKU, so running it again updates them
 @Injectable()
 export class StoreSyncService {
   private readonly logger = new Logger(StoreSyncService.name);
@@ -34,7 +31,7 @@ export class StoreSyncService {
     private readonly catalog: BrandCatalogService,
   ) {}
 
-  /** Which platform a store runs on, by asking each public feed for one product. */
+  // Which platform a store runs on, by asking each public feed for one product
   private async detect(origin: string): Promise<StoreSource> {
     const shopify = await getJson(`${origin}/products.json?limit=1`);
     if (shopify.ok && Array.isArray((shopify.body as { products?: unknown })?.products)) return 'SHOPIFY';

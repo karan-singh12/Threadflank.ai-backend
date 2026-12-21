@@ -30,7 +30,7 @@ function getRedisConnectionOptions() {
         options.password = decodeURIComponent(parsed.password);
       }
 
-      // Render/Upstash secure Redis links start with rediss://
+      // rediss:// links (Render, Upstash) need TLS
       if (parsed.protocol === "rediss:") {
         options.tls = {
           rejectUnauthorized: false,
@@ -38,7 +38,7 @@ function getRedisConnectionOptions() {
       }
       return options;
     } catch (error) {
-      // If parsing fails, fall back
+      // not a valid URL, use the host and port settings below
     }
   }
 
@@ -71,13 +71,11 @@ function getRedisConnectionOptions() {
     PrismaModule,
     BrandPostsModule,
     BrandStoriesModule,
-    // Initialize BullModule root connection
     BullModule.forRootAsync({
       useFactory: () => ({
         connection: getRedisConnectionOptions(),
       }),
     }),
-    // Register background tasks queue
     BullModule.registerQueue({
       name: "background-jobs",
     }),

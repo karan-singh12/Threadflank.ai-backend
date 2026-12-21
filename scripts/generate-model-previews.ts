@@ -1,24 +1,13 @@
-/**
- * Renders the photographs on the AI Studio's model and pose tiles, once.
- *
- *   npm run studio:previews                    # only the tiles that have no photo yet
- *   npm run studio:previews -- --engine openai # render with OpenAI instead of Gemini
- *   npm run studio:previews -- --force         # re-render everything
- *   npm run studio:previews -- --only model-slim,pose-walk
- *
- * These are presets, not brand content: the same eleven photographs ship to every brand, so they
- * are rendered here and committed as static files rather than generated per request. The panel
- * loads them straight from its own `public/` folder, which costs nothing and cannot fail at the
- * moment a brand opens the tab.
- *
- * Needs an image key in Backend/.env: GEMINI_API_KEY with image generation actually enabled on it
- * (an image model on the free tier has a quota of zero and answers 429), or OPENAI_API_KEY with
- * `--engine openai`. Whichever key has credit is the right one — these are eleven one-off files.
- *
- * `sharp`, if it is installed, shrinks each frame to a tile-sized WebP; the brand panel serves
- * `public/` unoptimised, so a 1.5 MB PNG per tile would be paid for on every page load. Without
- * sharp the frames are written as PNG and the panel falls back to them, which works but is heavy.
- */
+// Renders the photos on the AI Studio model and pose tiles. They are the same for every brand,
+// so they are rendered once and committed to the brand panel's public/ folder
+//
+//   npm run studio:previews                    only tiles without a photo
+//   npm run studio:previews -- --engine openai
+//   npm run studio:previews -- --force         re-render everything
+//   npm run studio:previews -- --only model-slim,pose-walk
+//
+// Needs GEMINI_API_KEY with image generation enabled, or OPENAI_API_KEY with --engine openai.
+// If sharp is installed the frames are saved as small WebP files, otherwise as PNG
 
 import { promises as fs } from 'fs';
 import * as path from 'path';
@@ -27,23 +16,17 @@ import { MODEL_PRESETS, POSE_PRESETS } from '../src/modules/Brand-panel/ai-studi
 
 dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
 
-/** Where the brand panel keeps them. The preset `previewUrl`s are paths inside this folder. */
+// The brand panel folder, preset previewUrls are paths inside it
 const OUT_DIR = path.resolve(__dirname, '..', '..', 'Brand-panel', 'public', 'ai-studio', 'models');
-/** Tile photos are shown at roughly 150px wide; 512 keeps them crisp on a retina screen. */
+// Tiles show at about 150px wide, 512 stays crisp on retina screens
 const TILE_WIDTH = 512;
 
-/**
- * One model stands in for every pose tile, so a pose reads as a pose rather than as a different
- * body. "Regular" is the least remarkable build, which is what a pose demonstration wants.
- */
+// One model for every pose tile, so a pose reads as a pose and not a different body
 const POSE_REFERENCE_MODEL = MODEL_PRESETS.find((m) => m.id === 'regular') ?? MODEL_PRESETS[0];
-/** The model tiles are all shot straight on, so the only thing changing between them is the body. */
+// Model tiles are all shot straight on, only the body changes between them
 const MODEL_REFERENCE_POSE = POSE_PRESETS.find((p) => p.id === 'front') ?? POSE_PRESETS[0];
 
-/**
- * What the models wear in the preview. Plain, unbranded, close-fitting basics: the tile has to show
- * a body and a pose, and any actual garment here would compete with the brand's own piece.
- */
+// Plain close-fitting basics, a real garment would compete with the brand's own piece
 const WARDROBE =
   'wearing plain unbranded light-grey close-fitting basics (a simple scoop-neck top and leggings) with bare feet, no accessories, no jewellery, no print, no logo';
 
@@ -55,7 +38,7 @@ const RULES =
 
 type Job = { name: string; prompt: string };
 
-/** One tile per model (all straight on) and one per pose (all the same model). */
+// One tile per model and one per pose
 function jobs(): Job[] {
   const models = MODEL_PRESETS.map((m) => ({
     name: `model-${m.id}`,
@@ -116,7 +99,7 @@ function openaiEngine(): Engine {
       const res = await fetch('https://api.openai.com/v1/images/generations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-        // 1024x1536 is the portrait shape; a model standing up needs the height.
+        // Portrait shape, a standing model needs the height
         body: JSON.stringify({ model, prompt, size: '1024x1536', n: 1 }),
       });
 
@@ -146,10 +129,7 @@ async function main() {
   if (engineArg && engineArg !== 'gemini' && engineArg !== 'openai') throw new Error(`Unknown engine "${engineArg}". Use gemini or openai.`);
   const engine = engineArg === 'openai' ? openaiEngine() : geminiEngine();
 
-  /**
-   * Shrinking to a tile-sized WebP is what keeps these files small, but it is not worth failing the
-   * whole run over: without sharp the frames are written as PNG and the panel falls back to those.
-   */
+  // Without sharp the frames stay PNG, which works but is heavy
   let sharp: typeof import('sharp') | null = null;
   try {
     sharp = require('sharp');

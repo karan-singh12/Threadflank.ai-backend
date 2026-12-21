@@ -17,14 +17,14 @@ export interface LaunchDropEntity {
   skuCount?: number;
   countdownDays?: number;
   teaserUrl?: string;
-  /** Live pieces in the drop's collection right now (filled in the brand's own list). */
+  // Live pieces in the drop's collection right now (filled in the brand's own list)
   livePieces?: number;
 }
 
 type Row = Prisma.BrandDropGetPayload<{ include: { _count: { select: { waitlist: true } } } }>;
 const WITH_COUNT = { _count: { select: { waitlist: true } } } as const;
 
-/** A drop is "live" from its launch time and "completed" a week after. */
+// A drop is "live" from its launch time and "completed" a week after
 const LIVE_WINDOW_MS = 7 * 86_400_000;
 
 const toEntity = (r: Row): LaunchDropEntity => {
@@ -48,7 +48,7 @@ const toEntity = (r: Row): LaunchDropEntity => {
 export class BrandDropsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Today is fine (the date picker sends midnight); earlier days are not. */
+  // Today is fine (the date picker sends midnight); earlier days are not
   private assertNotPast(launchDate: string) {
     if (new Date(launchDate).getTime() < Date.now() - 86_400_000) {
       throw new BadRequestException('Launch date cannot be in the past.');
@@ -109,9 +109,9 @@ export class BrandDropsService {
     return { success: true, id };
   }
 
-  // ── Shopper-facing ──────────────────────────────────────────────────────
+  // Shopper-facing
 
-  /** Upcoming and live drops only; finished ones drop off the brand page. */
+  // Upcoming and live drops only; finished ones drop off the brand page
   async listPublic(brandId: string, userId?: string) {
     const rows = await this.prisma.brandDrop.findMany({
       where: { brandId, launchDate: { gt: new Date(Date.now() - LIVE_WINDOW_MS) } },
@@ -128,7 +128,7 @@ export class BrandDropsService {
     });
   }
 
-  /** listPublic for many brands in one query plus one waitlist lookup (the Brands page). */
+  // listPublic for many brands in one query plus one waitlist lookup (the Brands page)
   async listPublicMany(brandIds: string[], userId?: string) {
     const byBrand = new Map<string, Array<Omit<LaunchDropEntity, 'skuCount'> & { joined: boolean }>>(brandIds.map((id) => [id, []]));
     if (brandIds.length === 0) return byBrand;
@@ -156,7 +156,7 @@ export class BrandDropsService {
     return drop;
   }
 
-  /** Idempotent: joining twice leaves one entry. Past drops can't be joined. */
+  // Idempotent: joining twice leaves one entry. Past drops can't be joined
   async joinWaitlist(dropId: string, userId: string) {
     const drop = await this.publicDrop(dropId);
     if (drop.launchDate.getTime() <= Date.now()) throw new BadRequestException('This drop has already launched.');

@@ -12,7 +12,7 @@ export class AdminService {
     private readonly logger: AppLogger,
   ) {}
 
-  // ─── Dashboard Stats ───────────────────────────────────────────────────────
+  // Dashboard stats
 
   async getDashboardStats() {
     const [
@@ -67,7 +67,7 @@ export class AdminService {
     };
   }
 
-  // ─── User Management ──────────────────────────────────────────────────────
+  // Users
 
   async getUsers(filter: AdminUserFilterDto) {
     const page  = filter.page  ?? 1;
@@ -175,7 +175,7 @@ export class AdminService {
     return updated;
   }
 
-  // ─── Traffic Logs ─────────────────────────────────────────────────────────
+  // Traffic logs
 
   async getTrafficLogs(filter: AdminTrafficFilterDto) {
     const page  = filter.page  ?? 1;

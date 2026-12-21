@@ -4,7 +4,7 @@ import { CreditsService, OutOfCreditsException } from './credits.service';
 import { PaymentsService } from './payments.service';
 import { checkoutSignatureValid, webhookSignatureValid } from './razorpay';
 
-/** Just enough of Prisma, in memory, for the credit and payment flows. */
+// Just enough in-memory Prisma for the credit and payment flows
 function fakePrisma() {
     const users = new Map<string, { id: string; email: string; creditBalance: number; freeCreditsGrantedAt: Date | null }>();
     const transactions: any[] = [];

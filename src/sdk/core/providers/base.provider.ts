@@ -1,10 +1,7 @@
 import { GenerateRequest, GenerateResponse, GenerateChunk } from './provider.types';
 
-/**
- * Common interface every provider adapter implements. Chains/agents/RAG in
- * this SDK only ever talk to this interface (via the ModelRouter) — never to
- * a vendor SDK or LangChain chat model directly.
- */
+// Chains, agents and RAG only talk to this interface through the ModelRouter,
+// never to a vendor SDK directly
 export interface LLMProvider {
   readonly name: string;
   readonly supportsEmbedding: boolean;
@@ -14,8 +11,7 @@ export interface LLMProvider {
   embed?(texts: string[]): Promise<number[][]>;
 }
 
-/** Thrown by a provider adapter on a transient failure (rate limit, 5xx, timeout, quota exhaustion) so the
- * ModelRouter knows it's safe to retry / fall back to the next provider. */
+// A transient failure (rate limit, 5xx, timeout, quota), so the router may fall back
 export class ProviderTransientError extends Error {
   constructor(
     public readonly provider: string,
@@ -28,4 +24,3 @@ export class ProviderTransientError extends Error {
     this.name = 'ProviderTransientError';
   }
 }
-

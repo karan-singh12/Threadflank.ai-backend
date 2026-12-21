@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { BrandAuthGuard } from '../auth/brand-auth.guard';
 import { TaxonomyService } from './taxonomy.service';
 
-/** The category and occasion choices a brand sees when adding a piece. Admins manage them. */
+// The category and occasion choices a brand sees when adding a piece. Admins manage them
 @ApiTags('Brand Panel — Categories and occasions')
 @ApiBearerAuth()
 @UseGuards(BrandAuthGuard)

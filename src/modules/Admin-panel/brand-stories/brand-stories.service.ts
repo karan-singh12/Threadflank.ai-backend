@@ -65,10 +65,8 @@ export class BrandStoriesService {
     return { stories, meta: buildPaginationMeta(total, page, limit) };
   }
 
-  /**
-   * Active (non-expired) stories, oldest first so a brand's stories play in order; the client
-   * groups them by brand. With a signed-in viewer, each says whether they've seen it.
-   */
+  // Active stories, oldest first so they play in order (the client groups them by brand).
+  // With a signed-in viewer, each says whether they've seen it
   async findAllPublic(filter: BrandStoryFilterDto, viewerId?: string) {
     const where: any = { isDeleted: false, expiresAt: { gt: new Date() } };
     if (filter.brandId) where.brandId = filter.brandId;
@@ -96,7 +94,7 @@ export class BrandStoriesService {
     return story;
   }
 
-  /** Counts one view per person. Returns the story's view count. */
+  // One view per person, returns the view count
   async recordView(id: string, userId: string) {
     const story = await this.findOneActive(id);
     const existing = await this.prisma.brandStoryView.findUnique({ where: { storyId_userId: { storyId: id, userId } } });
@@ -109,7 +107,7 @@ export class BrandStoriesService {
       ]);
       return { viewsCount: updated.viewsCount };
     } catch {
-      // A second tab recorded the same view first.
+      // Another tab recorded the same view first
       return { viewsCount: story.viewsCount };
     }
   }
@@ -123,7 +121,7 @@ export class BrandStoriesService {
     await this.audit.log({ adminUserId: admin.adminUserId, action: 'BRAND_STORY_DELETED', entityType: 'BrandStory', entityId: id });
   }
 
-  /** Called by the cleanup job — purges stories that expired well in the past. */
+  // Called by the cleanup job
   async purgeExpired(olderThanMs = 7 * 24 * 60 * 60 * 1000): Promise<number> {
     const cutoff = new Date(Date.now() - olderThanMs);
     const result = await this.prisma.brandStory.deleteMany({ where: { expiresAt: { lt: cutoff } } });

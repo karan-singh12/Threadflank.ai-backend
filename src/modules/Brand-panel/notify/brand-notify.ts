@@ -3,10 +3,8 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { MailerService } from '../../../shared/mailer/mailer.service';
 import { AppLogger } from '../../../shared/logger/logger.service';
 
-/**
- * The emails a brand team can get, each one switchable in Settings. Stored on Brand.notifyPrefs;
- * anything not stored is on, so a new kind reaches existing brands without a migration.
- */
+// Emails a brand team can switch off in Settings. Anything not stored is on,
+// so a new kind reaches existing brands without a migration
 export const NOTIFY_KINDS = {
   inbox: 'A shopper sends a message',
   reviews: 'A shopper reviews a piece',
@@ -23,14 +21,14 @@ export function notifyPrefsOf(stored: unknown): NotifyPrefs {
   return Object.fromEntries((Object.keys(NOTIFY_KINDS) as NotifyKind[]).map((k) => [k, s[k] !== false])) as NotifyPrefs;
 }
 
-/** Keeps only known kinds with boolean values, so the stored JSON never grows junk. */
+// Keeps only known kinds with boolean values, so the stored JSON never grows junk
 export function cleanNotifyPrefs(input: Record<string, unknown>, current: unknown): NotifyPrefs {
   const base = notifyPrefsOf(current);
   for (const k of Object.keys(NOTIFY_KINDS) as NotifyKind[]) if (typeof input[k] === 'boolean') base[k] = input[k] as boolean;
   return base;
 }
 
-/** BRAND_PANEL_URL, else the site the verification emails already point at. */
+// BRAND_PANEL_URL, else the site the verification emails already point at
 export function brandPanelOrigin() {
   const explicit = process.env.BRAND_PANEL_URL?.trim();
   if (explicit) return explicit.replace(/\/+$/, '');
@@ -43,7 +41,7 @@ export function brandPanelOrigin() {
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
-/** Emails a brand's team (owner and managers with a confirmed inbox), when the brand has that kind switched on. */
+// Emails the owner and managers with a confirmed inbox, when this kind is switched on
 @Injectable()
 export class BrandNotifyService {
   constructor(
@@ -52,7 +50,7 @@ export class BrandNotifyService {
     @Optional() private readonly logger?: AppLogger,
   ) {}
 
-  /** Fire and forget: the shopper's action never waits on, or fails because of, the email. */
+  // Fire and forget: the shopper's action never waits on, or fails because of, the email
   send(brandId: string, kind: NotifyKind, input: { subject: string; lines: string[]; path?: string }) {
     void this.deliver(brandId, kind, input).catch((err) => this.logger?.warn('BrandNotify', `Brand email (${kind}) failed: ${err?.message ?? err}`));
   }

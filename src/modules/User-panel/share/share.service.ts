@@ -7,7 +7,7 @@ export type ShareChannel = (typeof CHANNELS)[number];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** URL-safe 10-char token, short enough to survive being forwarded as text. */
+// URL-safe 10-char token, short enough to survive being forwarded as text
 const newToken = () => randomBytes(8).toString("base64url").slice(0, 10);
 
 @Injectable()
@@ -19,13 +19,13 @@ export class ShareService {
     const look = await this.prisma.look.findFirst({ where: { id: lookId, userId } });
     if (!look) throw new NotFoundException("Look not found");
 
-    // One link per look + channel keeps open counts meaningful.
+    // One link per look and channel keeps open counts meaningful
     const existing = await this.prisma.shareEvent.findFirst({ where: { lookId, sharedBy: userId, channel } });
     if (existing) return existing;
     return this.prisma.shareEvent.create({ data: { lookId, sharedBy: userId, channel, token: newToken() } });
   }
 
-  /** Public: what the share page and the card renderer need. */
+  // What the share page and card renderer need
   async resolve(token: string) {
     const share = await this.prisma.shareEvent.findUnique({
       where: { token },

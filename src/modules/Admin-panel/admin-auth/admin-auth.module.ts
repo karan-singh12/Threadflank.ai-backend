@@ -10,11 +10,8 @@ import { MailerModule } from '../../../shared/mailer/mailer.module';
 import { AuditLogModule } from '../../../shared/audit/audit-log.module';
 import { AppLogger } from '../../../shared/logger/logger.service';
 
-/**
- * Separate admin/staff auth domain. Registers JwtModule with no default
- * secret — AdminJwtStrategy always passes an explicit secret per call, so
- * this module can never accidentally fall back to the end-user JWT_SECRET.
- */
+// No default secret on purpose: AdminJwtStrategy passes its own secret on every call,
+// so admin tokens can never fall back to the user JWT_SECRET
 @Module({
   imports: [PrismaModule, MailerModule, AuditLogModule, JwtModule.register({})],
   controllers: [AdminAuthController],

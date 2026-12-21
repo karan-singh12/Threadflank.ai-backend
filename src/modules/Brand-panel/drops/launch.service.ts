@@ -17,10 +17,7 @@ export interface WindowStats {
 
 const brandCard = (b: { id: string; name: string; slug: string; logoUrl: string | null }) => ({ id: b.id, name: b.name, slug: b.slug, logo: b.logoUrl ?? '' });
 
-/**
- * Launches beyond scheduling: the public launch page (countdown and teaser before, the collection
- * after), the Latest Launches feed, and the brand's report on how a launch went.
- */
+// The public launch page, the Latest Launches feed and the brand's launch report
 @Injectable()
 export class LaunchService {
   private readonly latestCache = new TtlCache<unknown>(2 * 60_000, 4);
@@ -41,11 +38,8 @@ export class LaunchService {
       });
   }
 
-  /**
-   * How a launch did in its first 24 hours and first 7 days, and how many of the waitlist came
-   * back to try a piece on. (Buy clicks are counted without knowing who clicked, so the waitlist
-   * conversion is measured to try-on, not to click.)
-   */
+  // First 24 hours and 7 days, plus how many of the waitlist tried a piece on.
+  // Buy clicks are anonymous, so waitlist conversion is measured to try-on
   async report(brandId: string, dropId: string) {
     const drop = await this.prisma.brandDrop.findFirst({ where: { id: dropId, brandId }, include: { _count: { select: { waitlist: true } } } });
     if (!drop) throw new NotFoundException('Drop not found.');
@@ -72,7 +66,7 @@ export class LaunchService {
       launched: true as const,
       first24h: day,
       first7d: week,
-      /** True until the 7-day window has fully passed. */
+      // True until the 7-day window has fully passed
       stillCounting: now < at + 7 * DAY,
       waitlistTriedOn: tried,
       waitlistConversion: drop._count.waitlist ? Math.round((tried / drop._count.waitlist) * 1000) / 10 : null,
@@ -80,7 +74,7 @@ export class LaunchService {
     };
   }
 
-  /** The public launch page. Before launch: countdown, teaser and waitlist. After: the collection too. */
+  // The public launch page. Before launch: countdown, teaser and waitlist. After: the collection too
   async page(dropId: string, userId?: string) {
     const drop = await this.prisma.brandDrop.findFirst({
       where: { id: dropId, brand: { isDeleted: false, status: 'ACTIVE' } },
@@ -119,7 +113,7 @@ export class LaunchService {
     };
   }
 
-  /** For the home page: launches of the last 30 days, newest first, and the ones coming up soonest. */
+  // For the home page: launches of the last 30 days, newest first, and the ones coming up soonest
   async latest() {
     return this.latestCache.get('latest', async () => {
       const now = Date.now();

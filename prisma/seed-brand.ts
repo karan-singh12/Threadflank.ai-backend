@@ -4,15 +4,12 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import * as bcrypt from 'bcryptjs';
 
-// Mirrors prisma/seed.ts — Prisma 7 needs the driver adapter passed explicitly.
+// Prisma 7 needs the driver adapter passed explicitly
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
 
-/**
- * Idempotent: creates (or resets) one email-verified test brand account for the brand panel.
- * The brand stays PENDING, so it is not shown to shoppers; set BRAND_SEED_LIVE=true to make
- * it ACTIVE + verified (what an admin approval does).
- */
+// Creates or resets one verified test brand account. It stays PENDING (hidden from shoppers)
+// unless BRAND_SEED_LIVE=true
 async function main() {
   const email = (process.env.BRAND_SEED_EMAIL || 'brand@threadflank.com').toLowerCase();
   const password = process.env.BRAND_SEED_PASSWORD || 'Brand@1234';
@@ -38,7 +35,7 @@ async function main() {
   const hashed = await bcrypt.hash(password, 10);
   await prisma.brandAccount.upsert({
     where: { email },
-    // Re-running the seed resets the password and makes sure the account is usable.
+    // Re-running resets the password so the account is always usable
     update: { password: hashed, emailVerified: true, isActive: true },
     create: { brandId: brand.id, email, password: hashed, name: 'Demo Atelier', role: 'OWNER', emailVerified: true },
   });

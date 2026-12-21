@@ -28,11 +28,8 @@ const originOf = (value?: string) => {
   }
 };
 
-/**
- * Embeddable D2C try-on widget (PRD §4.7, future_scope #9): brands get a
- * public key, drop a <script> on their product pages, and every session is
- * counted here and in the AI usage log. No billing — sessions are only metered.
- */
+// Embeddable try-on widget: brands get a public key and add a script to their product pages.
+// Sessions are counted here and in the AI usage log, but not billed
 @Injectable()
 export class WidgetService {
   constructor(
@@ -42,7 +39,7 @@ export class WidgetService {
     private readonly sdk: SdkService,
   ) {}
 
-  // ─── Admin ─────────────────────────────────────────────────────────────────
+  // Admin
 
   async adminGet(brandId: string, admin: AuthenticatedAdmin) {
     await this.brandAccess.assertAccess(admin, brandId);
@@ -104,7 +101,7 @@ export class WidgetService {
     return this.adminGet(brandId, admin);
   }
 
-  // ─── Public (storefront embed) ─────────────────────────────────────────────
+  // Public storefront embed
 
   private async brandForKey(key: string, origin?: string) {
     if (!key) throw new BadRequestException('Missing widget key');
@@ -112,7 +109,7 @@ export class WidgetService {
     if (!brand || !brand.widgetEnabled || brand.status !== 'ACTIVE') throw new ForbiddenException('This try-on widget is not active');
     const allowed = (brand.widgetDomains as string[] | null) ?? [];
     const from = originOf(origin);
-    // With no allow-list configured the widget works anywhere (handy while testing).
+    // Without an allow-list the widget works anywhere, handy while testing
     if (allowed.length && (!from || !allowed.includes(from))) throw new ForbiddenException('This site is not allowed to use the widget');
     return brand;
   }

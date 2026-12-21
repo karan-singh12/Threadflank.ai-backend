@@ -12,12 +12,8 @@ export interface WardrobeCombo {
 
 const MIN_ITEMS = 2;
 
-/**
- * Proposes new outfits built only from what the user owns (feature #4),
- * nudged toward under-used pieces so the closet earns its keep. The model
- * only sees item ids + attributes and must answer in JSON; every id it
- * returns is re-checked against the user's wardrobe before we trust it.
- */
+// Suggests outfits made only from what the user owns, leaning on under-used pieces.
+// Every item id the model returns is checked against the wardrobe before it is trusted
 @Injectable()
 export class WardrobeCombosAgent {
   constructor(

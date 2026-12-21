@@ -1,8 +1,5 @@
-/**
- * A tiny in-memory cache for public, rarely-changing lists (directory categories, a store's facets).
- * Entries live for `ttlMs`; concurrent requests for the same key share one load. Per server instance,
- * which is fine for data that is allowed to be a minute old.
- */
+// Small per-instance cache for public lists that may be a minute old.
+// Concurrent requests for the same key share one load
 export class TtlCache<T> {
   private readonly entries = new Map<string, { value: T; expires: number }>();
   private readonly loading = new Map<string, Promise<T>>();

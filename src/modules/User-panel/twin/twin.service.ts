@@ -54,11 +54,8 @@ export class TwinProfileInput {
 
 const BACKDROP = 'on a plain light-grey seamless studio background with soft, even lighting';
 
-/**
- * The person's selfie, body details and persistent twin. The twin is built once from the selfie
- * (a clean portrait, then a full-body photo), stored like a drape result, and reused by Drape.
- * All image generation goes through ImageProviderService.
- */
+// The twin is built once from the selfie (portrait, then full body), stored like a drape
+// result and reused by Drape. All generation goes through ImageProviderService
 @Injectable()
 export class TwinService {
   private readonly logger = new Logger(TwinService.name);
@@ -69,10 +66,8 @@ export class TwinService {
     @Inject(STORAGE_PROVIDER) private readonly storage: IStorageProvider,
   ) {}
 
-  /**
-   * Builds the twin from a selfie and saves it on the profile: `avatarUrl` is the portrait,
-   * `baseAvatarUrl` the full-body photo. With `both`, the body is drawn from the new portrait.
-   */
+  // avatarUrl is the portrait, baseAvatarUrl the full-body photo.
+  // With both, the body is drawn from the new portrait
   async generate(userId: string, dto: TwinGenerateDto) {
     const existing = await this.find(userId);
     const details = {
@@ -121,7 +116,7 @@ export class TwinService {
     return { prompt, images: [image] };
   }
 
-  /** Keeps our own copy of a generated image (a URL or a data URI) and returns its stored URL. */
+  // Keeps our own copy of a generated image and returns its stored URL
   private async store(urlOrData: string, filename: string): Promise<string> {
     const buffer = urlOrData.startsWith('data:')
       ? Buffer.from(urlOrData.split(',')[1] ?? '', 'base64')

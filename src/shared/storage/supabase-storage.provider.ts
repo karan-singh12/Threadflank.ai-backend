@@ -3,31 +3,14 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import * as path from 'path';
 import { IStorageProvider, StorageUploadOptions, StorageUploadResult } from './storage.interface';
 
-/**
- * Supabase Storage provider.
- *
- * Each `folder` value in StorageUploadOptions maps directly to a Supabase
- * Storage bucket. The bucket names are read from env vars with sensible
- * defaults:
- *
- *   folder            env var                              default
- *   ──────────────── ─────────────────────────────────── ───────────────
- *   drape-results    SUPABASE_STORAGE_BUCKET_DRAPE        drape-results
- *   twin-images      SUPABASE_STORAGE_BUCKET_TWINS        twin-images
- *   model-images     SUPABASE_STORAGE_BUCKET_MODELS       model-images
- *   garment-images   SUPABASE_STORAGE_BUCKET_GARMENTS     garment-images
- *
- * Any other folder name is used as-is as the bucket name.
- *
- * Buckets must be created as public-read in the Supabase dashboard before use.
- * This provider only uploads; it does not auto-create buckets.
- */
+// Each folder maps to a Supabase bucket. drape-results, twin-images, model-images and
+// garment-images can be renamed with SUPABASE_STORAGE_BUCKET_* env vars, other names are used as-is.
+// Buckets must already exist as public-read, this provider never creates them
 @Injectable()
 export class SupabaseStorageProvider implements IStorageProvider, OnModuleInit {
     private readonly logger = new Logger(SupabaseStorageProvider.name);
     private client: SupabaseClient;
 
-    // Bucket name overrides from env
     private readonly bucketMap: Record<string, string> = {
         'drape-results': process.env.SUPABASE_STORAGE_BUCKET_DRAPE || 'drape-results',
         'twin-images': process.env.SUPABASE_STORAGE_BUCKET_TWINS || 'twin-images',
@@ -44,7 +27,6 @@ export class SupabaseStorageProvider implements IStorageProvider, OnModuleInit {
         this.logger.log('Supabase storage provider initialised');
     }
 
-    /** Resolve folder name → bucket name using the env-override map. */
     private bucket(folder: string): string {
         return this.bucketMap[folder] ?? folder;
     }
@@ -82,7 +64,7 @@ export class SupabaseStorageProvider implements IStorageProvider, OnModuleInit {
     }
 
     async delete(storagePath: string): Promise<void> {
-        // storagePath format: "<bucket>/<file>" as saved by save()
+        // "<bucket>/<file>", as save() stores it
         const slashIndex = storagePath.indexOf('/');
         if (slashIndex === -1) {
             this.logger.warn(`Cannot delete — invalid path format: ${storagePath}`);
