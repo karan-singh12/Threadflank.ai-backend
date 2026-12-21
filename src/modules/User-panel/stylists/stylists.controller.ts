@@ -1,12 +1,6 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Post, Put, Req, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiTags } from "@nestjs/swagger";
-import { AdminRole, StylistVerificationStatus } from "@prisma/client";
 import { AuthGuard } from "../../../common/guards/auth.guard";
-import { AdminAuthGuard } from "../../Admin-panel/admin-auth/guards/admin-auth.guard";
-import { AdminRolesGuard } from "../../Admin-panel/admin-auth/guards/admin-roles.guard";
-import { AdminRoles } from "../../../common/decorators/admin-roles.decorator";
-import { CurrentAdmin } from "../../../common/decorators/current-admin.decorator";
-import { AuthenticatedAdmin } from "../../../common/interfaces/admin-jwt-payload.interface";
 import { StylistsService, type StylistApplication } from "./stylists.service";
 
 @ApiTags("Stylists")

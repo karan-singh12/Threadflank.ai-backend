@@ -1,11 +1,6 @@
-/**
- * Builds catalog items from what a brand's admin-added posts already say. Used two ways:
- *  - live, as a fallback so a brand with no catalog rows yet still shows its pieces to shoppers;
- *  - by prisma/backfill-brand-catalog.ts, which saves the same items as real catalog rows and carries
- *    over everything a post held (caption, status, shares, likes, comments).
- * Nothing is invented. Structured product details win; a post with none becomes one "look" item named
- * from its caption, with the price left at 0 ("not set").
- */
+// Catalog items from a brand's admin-added posts. Used live as a fallback for brands without
+// catalog rows, and by backfill-brand-catalog.ts to save them for real. Nothing is invented:
+// a post without product details becomes one "look" item with price 0 (not set)
 export interface PostVariantLike {
   productName: string;
   size: string;
@@ -46,7 +41,7 @@ export interface BrandLike {
 export interface CatalogCandidate {
   brandId: string;
   brandName: string;
-  /** The post it came from, and whether it is the first piece of that post (it inherits the post's likes and comments). */
+  // The source post, and whether this is its first piece (which inherits likes and comments)
   postId: string;
   firstOfPost: boolean;
   sku: string;
@@ -64,7 +59,7 @@ export interface CatalogCandidate {
   colors: string[];
   stock: number;
   buyUrl: string;
-  /** Look photos show a person wearing the piece, so they are not offered for try-on until the brand says so. */
+  // Look photos show a person wearing the piece, so they aren't offered for try-on until the brand says so
   isDrapeReady: boolean;
 }
 
@@ -82,7 +77,7 @@ const priceOf = (raw: unknown): number => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 
-/** A readable name from the post itself: its title, else the caption's first sentence. */
+// A readable name from the post itself: its title, else the caption's first sentence
 export const lookTitle = (title: string | null, caption: string | null): string => {
   const raw = (title && title.trim()) || (caption ?? '').trim().split(/(?<=[.!?])\s/)[0] || '';
   const clean = raw.replace(/\s+/g, ' ').replace(/[.!?]+$/, '').trim();

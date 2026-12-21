@@ -30,7 +30,7 @@ class MarkPaidDto {
   @IsBoolean() paid!: boolean;
 }
 
-/** Staff controls for the runway auction: open a cycle, watch bids, close it, record payment. */
+// Runway auction controls: open a cycle, watch bids, close it, record payment
 @ApiTags('Admin Panel — Runway bidding')
 @ApiBearerAuth()
 @Controller('admin-panel/brand-portal/bidding')

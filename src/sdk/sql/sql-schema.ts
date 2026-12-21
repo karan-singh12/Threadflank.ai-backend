@@ -1,13 +1,7 @@
-/**
- * What the text-to-SQL agent is allowed to see.
- *
- * The boundary is deliberately narrow: brand-side catalog, engagement counters and AI
- * telemetry. Anything that identifies a person (users, messages, friendships, wardrobes,
- * payments, tokens) is outside it, so a wrong — or adversarial — question cannot reach
- * personal data however convincing the prompt is.
- */
+// What the text-to-SQL agent may see: brand catalog, engagement counters and AI telemetry.
+// Nothing that identifies a person, so no question can reach personal data
 
-/** Tables the agent may read. A query naming anything else is refused before it reaches the database. */
+// Queries naming any other table are refused before they reach the database
 export const SQL_TABLE_ALLOWLIST = [
   'Brand',
   'BrandProduct',
@@ -30,12 +24,8 @@ export const SQL_TABLE_ALLOWLIST = [
 
 export type AllowedTable = (typeof SQL_TABLE_ALLOWLIST)[number];
 
-/**
- * Columns refused even inside an allowed table: credentials, contact details, the brand's tax
- * number, and the id columns that would let rows be tied back to one person. Aggregate questions
- * about *people* are therefore out of scope by design — that is the trade for a boundary that is
- * simple enough to state in one sentence.
- */
+// Refused even inside allowed tables: credentials, contact details, tax numbers and ids that
+// tie rows to a person. Questions about people are out of scope by design
 export const SENSITIVE_COLUMN_PATTERNS: RegExp[] = [
   /password/i,
   /token/i,
@@ -52,10 +42,10 @@ export const SENSITIVE_COLUMN_PATTERNS: RegExp[] = [
   /adminid$/i,
 ];
 
-/** Rows a single answer may carry back, and what is used when the model writes no LIMIT of its own. */
+// Max rows per answer, also the default LIMIT
 export const SQL_DEFAULT_LIMIT = 50;
 export const SQL_MAX_LIMIT = 200;
-/** A question that cannot be answered in this long is a question the agent should not be asking. */
+// A question that takes longer than this shouldn't be asked
 export const SQL_STATEMENT_TIMEOUT_MS = 5_000;
 
 export function isSensitiveColumn(column: string): boolean {
@@ -72,10 +62,7 @@ export interface ColumnInfo {
   dataType: string;
 }
 
-/**
- * The schema the model is shown. It lists only what it is allowed to use, so a refused query is
- * usually a model mistake rather than a boundary the model never knew about.
- */
+// Lists only what the model may use, so a refused query is usually a model mistake
 export function schemaPrompt(columns: ColumnInfo[]): string {
   const byTable = new Map<string, string[]>();
   for (const c of columns) {
@@ -89,7 +76,7 @@ export function schemaPrompt(columns: ColumnInfo[]): string {
   return tables.join('\n');
 }
 
-/** The rules the model is held to; the guard enforces every one of them again after generation. */
+// The guard enforces every rule again after generation
 export function sqlSystemPrompt(schema: string): string {
   return [
     'You write PostgreSQL SELECT queries for a fashion marketplace, and nothing else.',

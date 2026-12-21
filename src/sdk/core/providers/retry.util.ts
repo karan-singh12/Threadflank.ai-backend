@@ -48,9 +48,8 @@ export function isRetryable(error: unknown): boolean {
   return message.includes('timeout') || message.includes('rate limit') || message.includes('econnreset');
 }
 
-/** Wraps a provider call with a small exponential-backoff retry for transient errors only.
- * If quota is exhausted, fails fast immediately with isExhausted=true so the router can fall back without delay.
- */
+// Small exponential backoff for transient errors. Exhausted quota fails fast
+// so the router can fall back without waiting
 export async function withRetry<T>(providerName: string, fn: () => Promise<T>, attempts = 3): Promise<T> {
   let lastError: unknown;
   for (let attempt = 0; attempt < attempts; attempt++) {
@@ -59,13 +58,13 @@ export async function withRetry<T>(providerName: string, fn: () => Promise<T>, a
     } catch (error) {
       lastError = error;
 
-      // Quota / exhaustion or deprecated/unavailable model should fail fast without wasting retries, immediately triggering fallback
+      // Exhausted quota or a retired model, retrying won't help
       if (isQuotaExhaustedError(error) || isModelUnavailableError(error)) {
         throw new ProviderTransientError(providerName, error, true);
       }
 
       if (!isRetryable(error)) {
-        // Non-transient error (e.g. 400 Bad Request) should be re-thrown directly
+        // Not transient (e.g. 400), rethrow
         throw error;
       }
 

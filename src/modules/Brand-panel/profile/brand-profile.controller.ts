@@ -8,7 +8,7 @@ import { AuthenticatedBrand } from '../auth/brand-jwt.strategy';
 
 // Declared before the controller: the @Body() type is read as decorator metadata while the
 // controller class is being defined, so a class declared below it isn't initialised yet.
-/** One switch per kind in NOTIFY_KINDS; any left out keep their current value. */
+// One switch per kind in NOTIFY_KINDS; any left out keep their current value
 class NotifyPrefsDto {
   @IsOptional() @IsBoolean() inbox?: boolean;
   @IsOptional() @IsBoolean() reviews?: boolean;

@@ -39,15 +39,13 @@ const view = (c: CampaignRow) => ({
   brands: c._count.entries,
 });
 
-/**
- * Platform campaigns ("Diwali Edit"): admins create them, brands opt in with their own live pieces,
- * shoppers browse them while they run, and brands see how their pieces did.
- */
+// Platform campaigns like "Diwali Edit": admins create them, brands opt in with live pieces,
+// shoppers browse them while they run
 @Injectable()
 export class CampaignsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  // ── Admin ──────────────────────────────────────────────────────────────
+  // Admin
 
   async adminList() {
     const rows = await this.prisma.campaign.findMany({ orderBy: { startsAt: 'desc' }, include: { _count: { select: { entries: true } } }, take: 200 });
@@ -99,9 +97,9 @@ export class CampaignsService {
     return view(row);
   }
 
-  // ── Brand ──────────────────────────────────────────────────────────────
+  // Brand
 
-  /** Campaigns a brand can see: running or coming up, and those that ended in the last 30 days (for reports). */
+  // Running, upcoming, and ended in the last 30 days (for reports)
   async forBrand(brandId: string) {
     const rows = await this.prisma.campaign.findMany({
       where: { isActive: true, endsAt: { gt: new Date(Date.now() - 30 * DAY) } },
@@ -111,7 +109,7 @@ export class CampaignsService {
     return rows.map((c) => ({ ...view(c), canJoin: canJoin(c), entry: c.entries[0] ? { productIds: c.entries[0].productIds, joinedAt: c.entries[0].joinedAt.toISOString() } : null }));
   }
 
-  /** Joins (or changes the pieces in) a campaign. Only the brand's own live pieces count. */
+  // Joins (or changes the pieces in) a campaign. Only the brand's own live pieces count
   async join(brandId: string, campaignId: string, productIds: string[]) {
     const c = await this.prisma.campaign.findUnique({ where: { id: campaignId } });
     if (!c || !c.isActive) throw new NotFoundException('Campaign not found.');
@@ -138,7 +136,7 @@ export class CampaignsService {
     return { left: true };
   }
 
-  /** What shoppers did with the brand's campaign pieces while the campaign ran (so far, if it still is). */
+  // What shoppers did with the brand's campaign pieces while the campaign ran (so far, if it still is)
   async report(brandId: string, campaignId: string) {
     const c = await this.prisma.campaign.findUnique({ where: { id: campaignId } });
     if (!c) throw new NotFoundException('Campaign not found.');
@@ -170,7 +168,7 @@ export class CampaignsService {
     return { ...base, totals, byPiece };
   }
 
-  /** Festivals and platform campaigns over the next year, merged, soonest first. */
+  // Festivals and platform campaigns over the next year, merged, soonest first
   async calendar() {
     const campaigns = await this.prisma.campaign.findMany({ where: { isActive: true, endsAt: { gt: new Date() } }, orderBy: { startsAt: 'asc' }, take: 50 });
     return [
@@ -179,9 +177,9 @@ export class CampaignsService {
     ].sort((a, b) => a.start.localeCompare(b.start));
   }
 
-  // ── Shoppers ───────────────────────────────────────────────────────────
+  // Shoppers
 
-  /** Campaigns running now, with a cover from their pieces when there's no banner. */
+  // Campaigns running now, with a cover from their pieces when there's no banner
   async live() {
     const now = new Date();
     const rows = await this.prisma.campaign.findMany({ where: { isActive: true, startsAt: { lte: now }, endsAt: { gt: now } }, include: { _count: { select: { entries: true } } }, orderBy: { endsAt: 'asc' } });

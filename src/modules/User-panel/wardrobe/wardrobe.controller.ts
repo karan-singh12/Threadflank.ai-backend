@@ -24,7 +24,7 @@ export class WardrobeController {
     return { success: true, data: items };
   }
 
-  // Static routes must stay above ":id" so they aren't captured as an id.
+  // Static routes must stay above ":id" so they aren't read as an id
   @Get("analytics")
   async analytics(@Req() req: any) {
     return { success: true, data: await this.wardrobeService.analytics(req.user.userId) };

@@ -3,12 +3,8 @@ import { AdminJwtStrategy } from '../strategies/admin-jwt.strategy';
 import { MESSAGES } from '../../../../common/constants/messages.constant';
 import { AuthenticatedAdmin } from '../../../../common/interfaces/admin-jwt-payload.interface';
 
-/**
- * HTTP guard for the /admin-panel/* surface. Mirrors common/guards/auth.guard.ts
- * but verifies against the separate admin secret and attaches the payload to
- * request.adminUser (never request.user, to avoid any ambiguity with the
- * end-user AuthGuard).
- */
+// Like AuthGuard, but checks the admin secret and sets request.adminUser
+// (never request.user, so the two can't be confused)
 @Injectable()
 export class AdminAuthGuard implements CanActivate {
   constructor(private readonly adminJwtStrategy: AdminJwtStrategy) {}

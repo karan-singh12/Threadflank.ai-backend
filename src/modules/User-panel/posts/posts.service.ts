@@ -81,7 +81,6 @@ export class PostsService {
     });
 
     if (existing) {
-      // Unlike
       await this.prisma.postLike.delete({
         where: {
           postId_userId: {
@@ -92,7 +91,6 @@ export class PostsService {
       });
       return { liked: false };
     } else {
-      // Like
       await this.prisma.postLike.create({
         data: {
           postId,

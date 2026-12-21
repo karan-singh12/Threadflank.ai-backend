@@ -3,18 +3,8 @@ import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import * as path from 'path';
 import { IStorageProvider, StorageUploadOptions, StorageUploadResult } from './storage.interface';
 
-/**
- * Cloudflare R2 Storage Provider.
- *
- * Cloudflare R2 is an S3-compatible, zero-egress fee object storage.
- *
- * Required environment variables:
- *   - R2_ACCOUNT_ID: Cloudflare Account ID
- *   - R2_ACCESS_KEY_ID: R2 API Access Key ID
- *   - R2_SECRET_ACCESS_KEY: R2 API Secret Access Key
- *   - R2_BUCKET_NAME: Target bucket name (e.g. "outfit-checker")
- *   - R2_PUBLIC_DOMAIN: Public custom domain or r2.dev domain (e.g. "https://pub-xxxx.r2.dev" or "https://assets.yourdomain.com")
- */
+// Cloudflare R2 (S3 compatible, no egress fees). Needs R2_ACCOUNT_ID, R2_ACCESS_KEY_ID,
+// R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME and R2_PUBLIC_DOMAIN
 @Injectable()
 export class R2StorageProvider implements IStorageProvider, OnModuleInit {
     private readonly logger = new Logger(R2StorageProvider.name);
@@ -83,7 +73,6 @@ export class R2StorageProvider implements IStorageProvider, OnModuleInit {
                 }),
             );
 
-            // Construct the public URL
             const url = this.publicDomain
                 ? `${this.publicDomain}/${key}`
                 : `https://${this.bucketName}.${this.accountId}.r2.cloudflarestorage.com/${key}`;

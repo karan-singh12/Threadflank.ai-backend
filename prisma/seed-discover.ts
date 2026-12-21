@@ -1,7 +1,4 @@
-/**
- * Brand and discover feed seeds have been emptied.
- * Only admin credentials, email templates, and CMS legal blocks are seeded (via seed.ts).
- */
+// Brand and Discover demo data was removed. seed.ts only seeds admin credentials, email templates and CMS legal blocks
 async function main() {
   console.log('[seed-discover] Discover & Brand seeds are emptied as requested.');
 }

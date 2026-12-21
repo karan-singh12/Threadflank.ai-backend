@@ -3,19 +3,14 @@ import { promises as fs } from 'fs';
 import * as path from 'path';
 import { downloadStored } from '../../../shared/storage/r2-objects';
 
-/** The most an AI Studio render will read from one source photo. */
+// The most an AI Studio render will read from one source photo
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
 export type SourceImage = { bytes: Buffer; mimeType: string };
 
-/**
- * The photo a render starts from, as bytes. A brand's photo reaches us three ways — pasted inline as
- * a data URI, uploaded into our own `public/` folder, or stored remotely — and every studio here
- * (video, reel, model shoot) needs all three, so the reading happens once in this file.
- *
- * Local paths are resolved under `public/` and checked, so a crafted `/../../.env` cannot be read
- * back out through a render.
- */
+// A source photo as bytes, from a data URI, our public/ folder or a remote URL. Every studio
+// needs all three, so it's read once here. Local paths are checked against public/ so a
+// crafted /../../.env can't be read out through a render
 export async function loadSourceImage(url: string): Promise<SourceImage> {
   try {
     let bytes: Buffer;
@@ -47,5 +42,5 @@ export async function loadSourceImage(url: string): Promise<SourceImage> {
   }
 }
 
-/** The same photo as a data URI, which is how the image engines take a reference. */
+// The same photo as a data URI, which is how the image engines take a reference
 export const asDataUri = (image: SourceImage) => `data:${image.mimeType};base64,${image.bytes.toString('base64')}`;

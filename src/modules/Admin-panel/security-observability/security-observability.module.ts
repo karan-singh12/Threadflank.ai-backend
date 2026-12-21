@@ -12,4 +12,3 @@ import { SecurityObservabilityController } from "./security-observability.contro
   exports: [SecurityObservabilityService],
 })
 export class SecurityObservabilityModule {}
-

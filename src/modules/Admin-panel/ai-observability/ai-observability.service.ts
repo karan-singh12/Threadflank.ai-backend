@@ -7,28 +7,28 @@ import { buildPaginationMeta } from '../../../common/dto/pagination-query.dto';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const USER_SUMMARY = { id: true, username: true, email: true, avatar: true } as const;
 
-/** Providers the dashboard reports on, and the env var each needs to run. */
+// Providers on the dashboard and the env var each needs
 const PROVIDERS: { name: string; label: string; env?: string; kind: 'llm' | 'image' }[] = [
   { name: 'gemini', label: 'Google Gemini', env: 'GEMINI_API_KEY', kind: 'llm' },
   { name: 'claude', label: 'Anthropic Claude', env: 'ANTHROPIC_API_KEY', kind: 'llm' },
   { name: 'groq', label: 'Groq', env: 'GROQ_API_KEY', kind: 'llm' },
   { name: 'openrouter', label: 'OpenRouter', env: 'OPENROUTER_API_KEY', kind: 'llm' },
   { name: 'openai', label: 'OpenAI', env: 'OPENAI_API_KEY', kind: 'llm' },
-  // Image engines run from the web app, so we only see the calls it reports. The web app
-  // reads the same key names; the backend's copy is used as the "configured" hint.
+  // Image engines run from the web app, so we only see the calls it reports.
+  // The backend's copy of each key is only used as the "configured" hint
   { name: 'replicate', label: 'Replicate (try-on, twin, video)', kind: 'image' },
   { name: 'gemini-image', label: 'Gemini image (try-on, edits)', env: 'GEMINI_API_KEY', kind: 'image' },
   { name: 'openai-image', label: 'OpenAI image (try-on, edits)', env: 'OPENAI_API_KEY', kind: 'image' },
   { name: 'openrouter-image', label: 'OpenRouter image (try-on, edits)', env: 'OPENROUTER_API_KEY', kind: 'image' },
 ];
 
-/** Image engines the web app may name when it reports a run. */
+// Image engines the web app may name when it reports a run
 const IMAGE_ENGINES = new Set(PROVIDERS.filter((p) => p.kind === 'image').map((p) => p.name));
 
 export type ProviderStatus = 'operational' | 'degraded' | 'down' | 'idle' | 'not_configured';
 
 export interface ExternalUsageInput {
-  /** Image engine that served the run (replicate | gemini-image | openai-image | openrouter-image). */
+  // replicate | gemini-image | openai-image | openrouter-image
   provider?: string;
   model: string;
   taskType: string;
@@ -78,7 +78,7 @@ export class AiObservabilityService {
     private readonly sdk: SdkService,
   ) {}
 
-  // ─── Ingest (web app reports its Replicate runs) ───────────────────────────
+  // Runs reported by the web app
 
   async report(userId: string | null, input: ExternalUsageInput) {
     if (!input?.model || !input.taskType) throw new BadRequestException('model and taskType are required');
@@ -96,7 +96,7 @@ export class AiObservabilityService {
     return { logged: true };
   }
 
-  // ─── Aggregates ────────────────────────────────────────────────────────────
+  // Aggregates
 
   private async summarise(where: Prisma.AiRequestLogWhereInput, since: Date, days: number) {
     const [totals, ok, byProvider, byModel, byTask, providerOk, taskOk] = await Promise.all([
@@ -117,7 +117,7 @@ export class AiObservabilityService {
     const okByProvider = new Map(providerOk.map((p) => [p.provider, p._count]));
     const okByTask = new Map(taskOk.map((t) => [t.taskType, t._count]));
 
-    // Daily series + p95 latency need SQL the Prisma builder can't express.
+    // The daily series and p95 latency need SQL the Prisma builder can't express
     const userFilter = where.requestedBy ? Prisma.sql`AND "requestedBy" = ${where.requestedBy as string}` : Prisma.empty;
     const daily = await this.prisma.$queryRaw<{ day: Date; requests: bigint; failed: bigint; tokens: bigint | null; cost: number | null }[]>`
       SELECT date_trunc('day', "createdAt") AS day,
@@ -211,7 +211,7 @@ export class AiObservabilityService {
     return { days, ...summary, activeUsers: activeUsers.length, status };
   }
 
-  /** Live health per provider, from the last 24h of calls. */
+  // Live health per provider from the last 24h of calls
   async status() {
     const since = new Date(Date.now() - DAY_MS);
     const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
@@ -260,7 +260,7 @@ export class AiObservabilityService {
     return { overall: anyLive ? worst : ('not_configured' as ProviderStatus), checkedAt: new Date(), providers };
   }
 
-  /** Per-user usage table: requests, failures, tokens, cost, last call. */
+  // Per-user requests, failures, tokens, cost and last call
   async users(query: { days?: unknown; page?: unknown; limit?: unknown; search?: string; sort?: string }) {
     const days = clampDays(query.days);
     const page = Math.max(1, Number(query.page) || 1);
@@ -287,7 +287,7 @@ export class AiObservabilityService {
       _avg: { latencyMs: number | null };
       _max: { createdAt: Date | null };
     };
-    // A runtime-chosen orderBy trips Prisma's compile-time groupBy check, so the args are built untyped.
+    // A runtime orderBy trips Prisma's groupBy typing, so the args are built untyped
     const groupArgs: any = {
       by: ['requestedBy'],
       where,
@@ -331,7 +331,7 @@ export class AiObservabilityService {
     };
   }
 
-  /** One user's usage — used by the admin drill-down and the user's own profile. */
+  // Used by the admin drill-down and the user's own profile
   async userDetail(userId: string, daysInput?: unknown) {
     const days = clampDays(daysInput);
     const since = new Date(Date.now() - days * DAY_MS);
@@ -376,7 +376,7 @@ export class AiObservabilityService {
     return { data: rows.map((r) => ({ ...r, user: r.requestedBy ? userById.get(r.requestedBy) ?? null : null })), meta: buildPaginationMeta(total, page, limit) };
   }
 
-  /** Distinct values for the log filters. */
+  // Distinct values for the log filters
   async facets() {
     const [providers, tasks, models] = await Promise.all([
       this.prisma.aiRequestLog.findMany({ distinct: ['provider'], select: { provider: true } }),
@@ -390,9 +390,9 @@ export class AiObservabilityService {
     };
   }
 
-  // ─── Ethnic-wear eval harness ──────────────────────────────────────────────
+  // Ethnic-wear eval
 
-  /** Recent try-on renders nobody has scored yet. */
+  // Recent try-on renders nobody has scored yet
   async evalCandidates(query: { page?: unknown; limit?: unknown; garmentKind?: string }) {
     const page = Math.max(1, Number(query.page) || 1);
     const limit = Math.min(50, Math.max(1, Number(query.limit) || 12));
@@ -445,7 +445,7 @@ export class AiObservabilityService {
     return { data: rows, meta: buildPaginationMeta(total, page, limit) };
   }
 
-  /** Average rubric scores per engine × garment kind, plus a weekly trend. */
+  // Average rubric scores per engine and garment kind, plus a weekly trend
   async evalSummary() {
     const groups = await this.prisma.tryOnEval.groupBy({
       by: ['engine', 'garmentKind'],

@@ -14,13 +14,9 @@ export interface RouterExecuteInput extends Omit<GenerateRequest, 'model'> {
   requestedBy?: string;
 }
 
-/**
- * Picks a provider+model per request (explicit override > task-type routing >
- * default), executes it, and falls back across ROUTER_CONFIG.fallbackChain on
- * a hard failure or quota exhaustion. If Gemini is exhausted, requests fall back
- * to OpenRouter. A temporary cooldown deprioritizes exhausted providers so
- * subsequent requests don't waste round-trips waiting for a failing provider.
- */
+// Picks a provider and model per request (override, then task routing, then default) and falls
+// back along ROUTER_CONFIG.fallbackChain on failure. Exhausted providers get a cooldown so
+// later requests don't wait on them
 @Injectable()
 export class ModelRouter {
   private readonly logger = new Logger(ModelRouter.name);
@@ -40,11 +36,7 @@ export class ModelRouter {
     return { provider: ROUTER_CONFIG.defaultProvider, model: modelForProvider(ROUTER_CONFIG.defaultProvider) };
   }
 
-  /**
-   * The routed provider first, then the rest of the fallback chain in its configured order.
-   * If a provider is currently marked exhausted, it is temporarily deprioritized to the
-   * end of the candidate list so active providers (such as OpenRouter) serve requests immediately.
-   */
+  // The routed provider first, then the fallback chain. Providers in cooldown go to the end
   private fallbackOrder(startingFrom: ProviderName): ProviderName[] {
     const chain = [startingFrom, ...ROUTER_CONFIG.fallbackChain.filter((p) => p !== startingFrom)];
     const now = Date.now();
@@ -53,12 +45,11 @@ export class ModelRouter {
     return [...active, ...exhausted];
   }
 
-  /** Checks if a provider is currently under exhaustion cooldown. */
   isProviderExhausted(provider: ProviderName): boolean {
     return (this.exhaustionCooldowns.get(provider) ?? 0) > Date.now();
   }
 
-  /** Clear or set exhaustion status (useful for tests or operational resets). */
+  // For tests and manual resets
   setProviderExhausted(provider: ProviderName, exhausted: boolean, cooldownMs = 60_000): void {
     if (exhausted) {
       this.exhaustionCooldowns.set(provider, Date.now() + cooldownMs);
@@ -69,12 +60,12 @@ export class ModelRouter {
 
   async execute(input: RouterExecuteInput): Promise<GenerateResponse> {
     const initial = this.resolveInitialChoice(input.taskType, input.override);
-    // If the caller forced a specific provider, honor it exactly — no silent fallback substitution.
+    // A forced provider is honoured exactly, no silent substitution
     if (input.override?.provider && !this.clientFactory.isConfigured(input.override.provider)) {
       throw new ProviderNotConfiguredError(input.override.provider);
     }
-    // Providers without an API key are skipped, so a task routed to e.g. Claude runs on the
-    // next configured provider until ANTHROPIC_API_KEY is added.
+    // Providers without an API key are skipped, so a task routed to Claude runs
+    // on the next provider until ANTHROPIC_API_KEY is set
     const candidates = (input.override?.provider ? [initial.provider] : this.fallbackOrder(initial.provider)).filter((p) =>
       this.clientFactory.isConfigured(p),
     );
@@ -98,7 +89,6 @@ export class ModelRouter {
           maxTokens: input.maxTokens,
         });
 
-        // Provider succeeded — clear any previous cooldown
         this.exhaustionCooldowns.delete(providerName);
 
         await this.requestLogger.log({
@@ -135,7 +125,7 @@ export class ModelRouter {
           requestedBy: input.requestedBy,
         });
 
-        // Only a transient or quota-exhausted failure triggers fallback to the next provider.
+        // Only transient or quota failures fall back to the next provider
         if (!(error instanceof ProviderTransientError) && !isExhausted) {
           throw error;
         }

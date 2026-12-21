@@ -11,7 +11,6 @@ export class BackgroundJobsService {
     @InjectQueue("background-jobs") private readonly backgroundQueue: Queue
   ) { }
 
-
   async addJob(name: string, data: any, opts?: any) {
     try {
       const job = await this.backgroundQueue.add(name, data, {

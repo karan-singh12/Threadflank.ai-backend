@@ -9,9 +9,9 @@ export interface Top10BidSlotEntity {
   category: string;
   period: string;
   title?: string;
-  /** Highest bid so far; 0 when nobody has bid. */
+  // Highest bid so far; 0 when nobody has bid
   currentHighestBid: number;
-  /** The least a new bid must be: the starting price, or one rupee above the top bid. */
+  // The least a new bid must be: the starting price, or one rupee above the top bid
   minimumBid: number;
   yourCurrentBid?: number;
   status: 'winning' | 'outbid' | 'open';
@@ -23,7 +23,7 @@ export interface Top10BidSlotEntity {
 
 type SlotWithBids = Prisma.BidSlotGetPayload<{ include: { bids: { select: { brandId: true; amount: true; createdAt: true } } } }>;
 
-/** Highest amount wins; on a tie the earlier bid keeps the lead. */
+// Highest amount wins; on a tie the earlier bid keeps the lead
 export function leaderOf(bids: { brandId: string; amount: number; createdAt: Date }[]) {
   return bids.reduce<(typeof bids)[number] | undefined>(
     (best, b) => (!best || b.amount > best.amount || (b.amount === best.amount && b.createdAt < best.createdAt) ? b : best),
@@ -37,10 +37,7 @@ export interface CreateCycleInput {
   slots: { title: string; category: string; minBid?: number; impressionsEstimate?: string; projectedViews?: number; projectedDrapes?: number }[];
 }
 
-/**
- * The ten positions every monthly round opens with, best first. Starting bids follow the admin
- * panel's defaults for the top boards and step down for the rest.
- */
+// The ten positions of every monthly round, best first, with starting bids stepping down
 export const MONTHLY_SLOTS: CreateCycleInput['slots'] = [
   { title: 'Hero Runway Board #1', category: 'All Fashion - Platform Hero Carousel', minBid: 10000 },
   { title: 'Spotlight Runway Board #2', category: 'Ethnic Wear & Wedding Spotlight', minBid: 5000 },
@@ -55,16 +52,13 @@ export const MONTHLY_SLOTS: CreateCycleInput['slots'] = [
 ];
 
 const IST_OFFSET_MS = 330 * 60_000;
-/** Bidding closes this long before the month ends, and winners are announced then (23:00 IST on the last day). */
+// Bidding closes this long before month end, when winners are announced (23:00 IST)
 const CLOSES_BEFORE_MONTH_END_MS = 60 * 60_000;
-/** Lock key that keeps two servers from opening the same month's round twice. */
+// Lock key that keeps two servers from opening the same month's round twice
 const MONTHLY_ROUND_LOCK = 8_204_117;
 
-/**
- * The round brands bid on during this month (India time): it places them next month. Bidding
- * closes an hour before this month ends, which is when the winners are announced.
- * e.g. on 13 Dec 2026 → "January 2027 runway", closing 31 Dec 23:00 IST.
- */
+// This month's round places brands next month and closes an hour before the month ends (IST).
+// e.g. on 13 Dec 2026 it's "January 2027 runway", closing 31 Dec 23:00 IST
 export function nextMonthlyRound(now = new Date()) {
   const ist = new Date(now.getTime() + IST_OFFSET_MS);
   const firstOfNext = Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth() + 1, 1);
@@ -72,16 +66,13 @@ export function nextMonthlyRound(now = new Date()) {
   return { label: `${month} runway`, endsAt: new Date(firstOfNext - IST_OFFSET_MS - CLOSES_BEFORE_MONTH_END_MS) };
 }
 
-/**
- * Runway auctions. Admins open a cycle with its slots; approved brands bid until it ends; the highest
- * bid on each slot wins when the cycle closes. Bids are append-only, so the standing is always derived
- * from the bids themselves and two brands bidding at once can never corrupt each other.
- */
+// Runway auctions. Bids are append-only and the standing is always derived from them,
+// so two brands bidding at once can never corrupt each other
 @Injectable()
 export class BrandBiddingService {
   constructor(private readonly prisma: PrismaService) {}
 
-  // ── Brand side ──────────────────────────────────────────────────────────
+  // Brand side
 
   private async openCycle() {
     await this.closeExpired();
@@ -96,10 +87,8 @@ export class BrandBiddingService {
     return (await this.ensureMonthlyRound()) ? find() : null;
   }
 
-  /**
-   * Opens next month's round with its ten positions when no auction is open. A month that already
-   * has a round (staff opened one, or closed it early) is left alone. Returns true if it opened one.
-   */
+  // Opens next month's round when none is open. A month that already has one is left alone.
+  // Returns true if it opened one
   async ensureMonthlyRound(now = new Date()) {
     const { label, endsAt } = nextMonthlyRound(now);
     // In the last hour of the month bidding is closed; the next round opens at midnight.
@@ -141,7 +130,7 @@ export class BrandBiddingService {
     };
   }
 
-  /** Slots of the open auction with this brand's standing; empty when no auction is running. */
+  // Slots of the open auction with this brand's standing; empty when no auction is running
   async findAll(brandId: string): Promise<Top10BidSlotEntity[]> {
     const cycle = await this.openCycle();
     return cycle ? cycle.slots.map((s) => this.view(s, cycle, brandId)) : [];
@@ -179,16 +168,13 @@ export class BrandBiddingService {
     };
   }
 
-  /** Slots this brand has won in closed auctions, newest first. */
+  // Slots this brand has won in closed auctions, newest first
   async wins(brandId: string) {
     const slots = await this.prisma.bidSlot.findMany({ where: { winnerBrandId: brandId }, orderBy: { cycle: { closedAt: 'desc' } }, include: { cycle: { select: { label: true, endsAt: true } } }, take: 20 });
     return slots.map((s) => ({ id: s.id, rank: s.rank, title: s.title, category: s.category, amount: s.winningAmount, period: s.cycle.label, endedAt: s.cycle.endsAt.toISOString(), paid: s.paid }));
   }
 
-  /**
-   * This month's spotlight: every position of the latest closed round that had a winner (the same
-   * round shoppers see on Discover), with the winning brand and amount. `you` marks this brand.
-   */
+  // Winners of the latest closed round (what shoppers see on Discover). `you` marks this brand
   async winners(brandId: string) {
     const cycle = await this.prisma.bidCycle.findFirst({
       where: { status: BidCycleStatus.CLOSED, slots: { some: { winnerBrandId: { not: null } } } },
@@ -216,16 +202,16 @@ export class BrandBiddingService {
     };
   }
 
-  // ── Closing ─────────────────────────────────────────────────────────────
+  // Closing
 
-  /** Every minute: close rounds that have ended, then make sure next month's round is open. */
+  // Every minute: close rounds that have ended, then make sure next month's round is open
   @Cron('* * * * *')
   async tick() {
     await this.closeExpired();
     await this.ensureMonthlyRound();
   }
 
-  /** Closes every cycle past its end time and records each slot's winner. Safe to run repeatedly. */
+  // Closes every cycle past its end time and records each slot's winner. Safe to run repeatedly
   async closeExpired() {
     const due = await this.prisma.bidCycle.findMany({ where: { status: BidCycleStatus.OPEN, endsAt: { lte: new Date() } }, select: { id: true } });
     for (const { id } of due) await this.closeCycle(id);
@@ -245,7 +231,7 @@ export class BrandBiddingService {
     });
   }
 
-  // ── Admin side ──────────────────────────────────────────────────────────
+  // Admin side
 
   async createCycle(input: CreateCycleInput, adminUserId: string) {
     const endsAt = new Date(input.endsAt);
@@ -310,7 +296,7 @@ export class BrandBiddingService {
     }));
   }
 
-  /** Every bid on a slot with the brand that made it, highest first. */
+  // Every bid on a slot with the brand that made it, highest first
   async slotBids(slotId: string) {
     const bids = await this.prisma.bid.findMany({ where: { slotId }, orderBy: [{ amount: 'desc' }, { createdAt: 'asc' }], include: { brand: { select: { id: true, name: true } } }, take: 200 });
     return bids.map((b) => ({ id: b.id, brandId: b.brand.id, brandName: b.brand.name, amount: b.amount, createdAt: b.createdAt.toISOString() }));
@@ -324,9 +310,9 @@ export class BrandBiddingService {
     return { id: slotId, paid };
   }
 
-  // ── Shopper side ────────────────────────────────────────────────────────
+  // Shopper side
 
-  /** Brands that won a slot in the most recent closed auction, in rank order. */
+  // Brands that won a slot in the most recent closed auction, in rank order
   async spotlight() {
     const cycle = await this.prisma.bidCycle.findFirst({
       where: { status: BidCycleStatus.CLOSED, slots: { some: { winnerBrandId: { not: null } } } },

@@ -8,7 +8,7 @@ import { TaxonomyService } from '../taxonomy/taxonomy.service';
 import { BULK_MAX, BulkCatalogDto, CatalogPageQueryDto, CatalogSort, ImportCatalogDto } from './catalog-page.dto';
 import { normalizeImportRow, NormalizedRow } from './catalog-import';
 import { decodeCursor, encodeCursor, sliceByLimit } from '../../../common/pagination/cursor';
-import { LOW_STOCK_AT, normaliseSizeChart, normaliseVariants, rollUp, stockState, type SizeChart, type StockState, type VariantInput } from './catalog-variants';
+import { LOW_STOCK_AT, normaliseSizeChart, normaliseVariants, rollUp, stockState, type SizeChart, type StockState } from './catalog-variants';
 import { withUtm } from './catalog-utm';
 import { photoStatus } from './catalog-ai';
 import { CatalogAiService } from './catalog-ai.service';
@@ -33,16 +33,16 @@ export interface ProductItemEntity {
   buyUrl: string;
   featured: boolean;
   newDrop: boolean;
-  /** The brand's own grouping, e.g. "Wedding Edit 2026". */
+  // The brand's own grouping, e.g. "Wedding Edit 2026"
   collection?: string;
-  /** The caption: what a post used to say. */
+  // The caption: what a post used to say
   description?: string;
-  /** DRAFT is hidden from shoppers; PUBLISHED is live. */
+  // DRAFT is hidden from shoppers; PUBLISHED is live
   status: "DRAFT" | "SCHEDULED" | "PUBLISHED" | "FAILED";
   sharesCount: number;
   likesCount: number;
   commentsCount: number;
-  /** One row per size/colour with its own stock. Empty when the piece is sold as one item. */
+  // One row per size/colour with its own stock. Empty when the piece is sold as one item
   variants: VariantEntity[];
   sizeChart?: SizeChart;
   fitNotes?: string;
@@ -50,9 +50,9 @@ export interface ProductItemEntity {
   pattern?: string;
   tags: string[];
   seoKeywords: string[];
-  /** The try-on photo check: a warning for the brand, never a gate for shoppers. */
+  // The try-on photo check: a warning for the brand, never a gate for shoppers
   photo: { status: 'missing' | 'unchecked' | 'good' | 'needs_work'; score: number; issues: string[]; checkedAt?: string };
-  /** Set when the piece came from a store sync. */
+  // Set when the piece came from a store sync
   externalSource?: string;
   syncedAt?: string;
 }
@@ -67,12 +67,12 @@ export interface VariantEntity {
   stock: number;
 }
 
-/** A brand's showcase is a short, curated list, so only this many pieces can be featured at once. */
+// A brand's showcase is a short, curated list, so only this many pieces can be featured at once
 export const MAX_FEATURED = 8;
 
 export { LOW_STOCK_AT };
 
-/** Trims, de-duplicates (ignoring case) and caps a list of short labels. */
+// Trims, de-duplicates (ignoring case) and caps a list of short labels
 const cleanList = (values: string[] | undefined, max: number) => {
   const out: string[] = [];
   for (const v of values ?? []) {
@@ -92,7 +92,7 @@ const SORTS: Record<CatalogSort, SortSpec> = {
   stock_low: { field: 'stock', dir: 'asc' },
 };
 
-/** What the unpaged list returns at most, so one huge catalog cannot make a single response unbounded. */
+// What the unpaged list returns at most, so one huge catalog cannot make a single response unbounded
 const LEGACY_LIST_CAP = 1000;
 
 export const WITH_COUNTS = {
@@ -140,7 +140,7 @@ const toEntity = (r: Row): ProductItemEntity => ({
   syncedAt: r.syncedAt?.toISOString(),
 });
 
-/** What a shopper sees of a garment: no SKU, no internal scores or counters. */
+// What a shopper sees of a garment: no SKU, no internal scores or counters
 export interface PublicProduct {
   id: string;
   title: string;
@@ -153,7 +153,7 @@ export interface PublicProduct {
   sizes: string[];
   inStock: boolean;
   isDrapeReady: boolean;
-  /** True when the brand has set a store link, so the shopper Buy button can be shown. */
+  // True when the brand has set a store link, so the shopper Buy button can be shown
   hasBuyLink: boolean;
   featured: boolean;
   newDrop: boolean;
@@ -161,12 +161,12 @@ export interface PublicProduct {
   description?: string;
   likesCount: number;
   sharesCount: number;
-  /** Whether the signed-in shopper liked it. Only set where the viewer is known. */
+  // Whether the signed-in shopper liked it. Only set where the viewer is known
   likedByMe?: boolean;
-  /** "low" shows as "Only N left"; the exact count is shared only then. */
+  // "low" shows as "Only N left"; the exact count is shared only then
   stockState: StockState;
   stockLeft?: number;
-  /** Sizes and colours with availability only. Stock counts stay private unless low. */
+  // Sizes and colours with availability only. Stock counts stay private unless low
   variants: { size: string; color: string; colorHex?: string; price?: number; available: boolean; low: boolean }[];
   sizeChart?: SizeChart;
   fitNotes?: string;
@@ -209,9 +209,7 @@ export const toPublicProduct = (r: Row): PublicProduct => ({
   pattern: r.pattern ?? undefined,
 });
 
-/**
- * Every query is scoped by brandId, so one brand can never read or change another brand's garments.
- */
+// Every query is scoped by brandId, so a brand can never touch another brand's pieces
 @Injectable()
 export class BrandCatalogService {
   constructor(
@@ -221,7 +219,7 @@ export class BrandCatalogService {
     @Optional() private readonly ai?: CatalogAiService,
   ) {}
 
-  /** The whole catalog, newest first. Capped: a brand with more pieces than this must use findPage. */
+  // The whole catalog, newest first. Capped: a brand with more pieces than this must use findPage
   async findAll(brandId: string): Promise<ProductItemEntity[]> {
     const rows = await this.prisma.brandProduct.findMany({ where: { brandId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: LEGACY_LIST_CAP, include: WITH_COUNTS });
     return rows.map(toEntity);
@@ -245,10 +243,7 @@ export class BrandCatalogService {
     return { AND: and };
   }
 
-  /**
-   * One page of the catalog reached by cursor, in the chosen sort. The cursor carries the last row's sort
-   * value plus its id, so every page is one indexed seek however deep it is. The total rides on page one only.
-   */
+  // Cursor-paged in the chosen sort, so every page is one indexed seek. Only page one has the total
   async findPage(brandId: string, q: CatalogPageQueryDto) {
     const limit = q.limit ?? 24;
     const { field, dir } = SORTS[q.sort ?? 'newest'];
@@ -273,7 +268,7 @@ export class BrandCatalogService {
     return { items: items.map(toEntity), nextCursor: more && last ? encodeCursor({ id: last.id, v }) : null, total };
   }
 
-  /** The numbers the filter bar needs, from a few grouped counts instead of loading the catalog. */
+  // The numbers the filter bar needs, from a few grouped counts instead of loading the catalog
   async facets(brandId: string) {
     const [categories, collections, statuses, outOfStock, lowStock, notReady, featured, total, photoNeedsWork, photoUnchecked] = await Promise.all([
       this.prisma.brandProduct.groupBy({ by: ['category'], where: { brandId }, _count: { _all: true }, orderBy: { _count: { category: 'desc' } } }),
@@ -308,7 +303,7 @@ export class BrandCatalogService {
     };
   }
 
-  /** One action on up to BULK_MAX pieces. Scoped by brandId, so foreign ids are simply not touched. */
+  // One action on up to BULK_MAX pieces. Scoped by brandId, so foreign ids are simply not touched
   async bulk(brandId: string, dto: BulkCatalogDto) {
     const ids = [...new Set(dto.ids)].slice(0, BULK_MAX);
     const where = { id: { in: ids }, brandId };
@@ -331,10 +326,8 @@ export class BrandCatalogService {
     return { action: dto.action, requested: ids.length, affected: count };
   }
 
-  /**
-   * Bulk import: up to BULK_MAX rows. Every row is checked on its own, so good rows go in and bad rows come
-   * back with a reason. A SKU that already exists is skipped, or updated when updateExisting is set.
-   */
+  // Up to BULK_MAX rows, each checked on its own: good rows go in, bad rows come back with a reason.
+  // An existing SKU is skipped, or updated when updateExisting is set
   async importItems(brandId: string, dto: ImportCatalogDto) {
     const resolver = await this.taxonomy.resolver();
     const brand = await this.prisma.brand.findUnique({ where: { id: brandId }, select: { websiteUrl: true } });
@@ -545,19 +538,19 @@ export class BrandCatalogService {
     return { success: true, id };
   }
 
-  /** Returns false when the garment isn't this brand's, so callers can ignore foreign ids. */
+  // Returns false when the garment isn't this brand's, so callers can ignore foreign ids
   async incrementClick(brandId: string, id: string): Promise<boolean> {
     const { count } = await this.prisma.brandProduct.updateMany({ where: { id, brandId }, data: { clicksCount: { increment: 1 } } });
     return count > 0;
   }
 
-  /** Total buy clicks and try-ons across this brand's garments. */
+  // Total buy clicks and try-ons across this brand's garments
   async totals(brandId: string) {
     const sum = await this.prisma.brandProduct.aggregate({ where: { brandId }, _sum: { clicksCount: true, drapesCount: true } });
     return { clicks: sum._sum.clicksCount ?? 0, drapes: sum._sum.drapesCount ?? 0 };
   }
 
-  // ── Shopper-facing ──────────────────────────────────────────────────────
+  // Shopper-facing
 
   async listPublic(brandId: string, limit = 200): Promise<PublicProduct[]> {
     const rows = await this.prisma.brandProduct.findMany({
@@ -569,10 +562,7 @@ export class BrandCatalogService {
     return rows.map(toPublicProduct);
   }
 
-  /**
-   * listPublic for many brands in one query (the Brands page), at most `limit` per brand, in the
-   * same order. One round trip instead of one per brand keeps the small connection pool free.
-   */
+  // listPublic for many brands in one query, keeps the small connection pool free
   async listPublicMany(brandIds: string[], limit: number): Promise<Map<string, PublicProduct[]>> {
     const byBrand = new Map<string, PublicProduct[]>(brandIds.map((id) => [id, []]));
     if (brandIds.length === 0) return byBrand;
@@ -588,7 +578,7 @@ export class BrandCatalogService {
     return byBrand;
   }
 
-  /** A shopper tapped Buy. Counted per garment; returns where to send them. */
+  // A shopper tapped Buy. Counted per garment; returns where to send them
   async recordPublicClick(productId: string, ref?: string): Promise<{ buyUrl: string } | null> {
     const row = await this.prisma.brandProduct.findFirst({
       where: { id: productId, status: 'PUBLISHED', brand: { isDeleted: false, status: 'ACTIVE' } },

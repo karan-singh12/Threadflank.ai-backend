@@ -2,7 +2,7 @@ import { PaymentStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../../../prisma/prisma.service';
 import { PLAN_DAYS, planFromPackId } from './plans';
 
-/** The AI credit packs a brand can buy. Prices are in paise and include GST. */
+// The AI credit packs a brand can buy. Prices are in paise and include GST
 export const BRAND_PACKS = [
   { id: 'starter', name: 'Starter', credits: 50, pricePaise: 49_900, blurb: 'About 25 pieces of copy' },
   { id: 'growth', name: 'Growth', credits: 200, pricePaise: 149_900, blurb: 'About 100 pieces of copy', featured: true },
@@ -11,11 +11,8 @@ export const BRAND_PACKS = [
 
 export const findPack = (id: string) => BRAND_PACKS.find((p) => p.id === id);
 
-/**
- * Adds credits to a brand in one SQL statement, so a purchase landing while the brand is spending
- * credits cannot overwrite either. Credits live in `socialLinks.aiCredits`; `updatedAt` is bumped
- * because the spending code uses it to detect a concurrent change.
- */
+// One SQL statement, so a purchase landing mid-spend can't overwrite either. updatedAt is
+// bumped because the spending code uses it to detect concurrent changes
 export async function grantBrandCredits(db: Prisma.TransactionClient | PrismaService, brandId: string, credits: number) {
   await db.$executeRaw`
     UPDATE "Brand"
@@ -28,10 +25,7 @@ export async function grantBrandCredits(db: Prisma.TransactionClient | PrismaSer
     WHERE "id" = ${brandId}`;
 }
 
-/**
- * Takes `cost` credits in one SQL statement, only if the brand has that many. Returns the new
- * balance, or null when the brand doesn't have enough (nothing is changed then).
- */
+// One SQL statement. Returns the new balance, or null (and changes nothing) if there aren't enough
 export async function spendBrandCredits(db: Prisma.TransactionClient | PrismaService, brandId: string, cost: number): Promise<number | null> {
   const rows = await db.$queryRaw<{ credits: number }[]>`
     UPDATE "Brand"
@@ -46,11 +40,8 @@ export async function spendBrandCredits(db: Prisma.TransactionClient | PrismaSer
   return rows.length ? Number(rows[0].credits) : null;
 }
 
-/**
- * Marks a brand order paid and grants its credits. Safe to call twice (Checkout callback and webhook
- * both do): only the call that flips the order to PAID credits it. Returns the payment, or null when
- * the order is not a brand order.
- */
+// Safe to call twice (Checkout callback and webhook both do), only the call that flips the order
+// to PAID grants credits. Returns null when it isn't a brand order
 export function markBrandPaymentPaid(prisma: PrismaService, orderId: string, paymentId: string | null) {
   return prisma.$transaction(async (tx) => {
     const updated = await tx.brandPayment.updateMany({

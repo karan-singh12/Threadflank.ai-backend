@@ -7,11 +7,11 @@ export interface BrandEventInput {
   type: BrandEventType;
   productId?: string;
   userId?: string;
-  /** Who is acting (user id, else IP): the same actor viewing the same thing again within 30 minutes counts once. */
+  // User id, else IP. The same actor seeing the same thing within 30 minutes counts once
   actor?: string;
-  /** The search that led here, for store views that came from search. */
+  // The search that led here, for store views from search
   query?: string;
-  /** Creator collab code (click-outs from a creator link). */
+  // Creator collab code, for click-outs from a creator link
   ref?: string;
 }
 
@@ -20,11 +20,9 @@ const FLUSH_AT = 200;
 const DEDUPE_MS = 30 * 60_000;
 const DEDUPED: ReadonlySet<BrandEventType> = new Set(['STORE_VIEW', 'PRODUCT_VIEW']);
 
-/**
- * What shoppers do with a brand: view its store or a piece, try a piece on, save, share, tap Buy.
- * Events are collected in memory and written in batches, so a busy store page costs one insert
- * per few seconds, not one per visitor. Recording never throws and never slows the request down.
- */
+// Shopper actions on a brand (views, try-ons, saves, shares, Buy taps). Events are buffered in
+// memory and written in batches, so a busy store costs one insert every few seconds.
+// Recording never throws and never slows the request
 @Injectable()
 export class BrandEventsService implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(BrandEventsService.name);
@@ -57,14 +55,12 @@ export class BrandEventsService implements OnModuleInit, OnApplicationShutdown {
       this.buffer.push({ brandId: e.brandId, type: e.type, productId: e.productId ?? null, userId: e.userId ?? null, query: e.query ?? null, ref: e.ref ?? null });
       if (this.buffer.length >= FLUSH_AT) void this.flush();
     } catch {
-      /* analytics must never break a request */
+      // analytics must never break a request
     }
   }
 
-  /**
-   * A shopper's try-on of a brand piece finished: count it on the piece and in the brand's events.
-   * Pieces that are not live (or not found) are ignored, so a stale id costs nothing.
-   */
+  // Counts a finished try-on on the piece and in the brand's events.
+  // Pieces that aren't live are ignored, so a stale id costs nothing
   async recordDrape(productId: string, userId?: string): Promise<void> {
     try {
       const piece = await this.prisma.brandProduct.findFirst({ where: { id: productId, status: 'PUBLISHED' }, select: { id: true, brandId: true } });
@@ -83,14 +79,14 @@ export class BrandEventsService implements OnModuleInit, OnApplicationShutdown {
     try {
       await this.prisma.brandEvent.createMany({ data: batch });
     } catch (e) {
-      // Losing a few analytics rows is better than retrying forever or growing memory.
+      // Losing a few analytics rows beats retrying forever or growing memory
       this.logger.warn(`dropped ${batch.length} brand events: ${e instanceof Error ? e.message : e}`);
     }
   }
 
   private prune(now: number) {
     for (const [k, at] of this.seen) if (now - at >= DEDUPE_MS) this.seen.delete(k);
-    // Still huge (a flood of distinct actors): start over rather than grow.
+    // Still huge (a flood of distinct actors), start over rather than grow
     if (this.seen.size > 20_000) this.seen.clear();
   }
 }

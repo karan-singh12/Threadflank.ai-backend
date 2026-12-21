@@ -25,7 +25,6 @@ export class CallsService {
     });
 
     try {
-      // Find or create conversation for the DM chat call log
       const [minId, maxId] = [callerId, data.receiverId].sort();
       let conversation = await this.prisma.conversation.findUnique({
         where: { userAId_userBId: { userAId: minId, userBId: maxId } },
@@ -37,7 +36,7 @@ export class CallsService {
         });
       }
 
-      // Format a user-friendly system message for the chat bubble
+      // System message shown as a chat bubble
       const callTypeWord = data.video ? "Video call" : "Voice call";
       let content = "";
       if (data.status === "completed") {
@@ -51,7 +50,6 @@ export class CallsService {
         content = `Declined ${callTypeWord.toLowerCase()}`;
       }
 
-      // Create message in conversation
       const message = await this.prisma.message.create({
         data: {
           senderId: callerId,
@@ -69,7 +67,6 @@ export class CallsService {
         },
       });
 
-      // Update conversation's last message info
       await this.prisma.conversation.update({
         where: { id: conversation.id },
         data: {
@@ -80,7 +77,6 @@ export class CallsService {
         },
       });
 
-      // Broadcast new message in real-time through ChatGateway
       if (this.chatGateway && this.chatGateway.server) {
         const room = `conversation:${conversation.id}`;
         this.chatGateway.server.to(room).emit("receiveMessage", message);
@@ -125,7 +121,7 @@ export class CallsService {
       },
     });
 
-    // Transform logs to match the frontend expectations
+    // Shape the client expects
     return logs.map((log) => {
       const isCaller = log.callerId === userId;
       const otherUser = isCaller ? log.receiver : log.caller;

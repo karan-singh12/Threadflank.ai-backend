@@ -5,7 +5,7 @@ import { VectorStoreClient } from '../store/vector-store.client';
 import { chunkText } from './chunker';
 import { RagDocument, vectorIdFor, vectorPrefixFor } from './loader';
 
-/** chunk -> embed (via the configured embedding provider) -> upsert to the vector store. */
+// chunk, embed, upsert
 @Injectable()
 export class EmbedPipeline {
   constructor(
@@ -24,7 +24,7 @@ export class EmbedPipeline {
 
     const vectors = await embeddingProvider.embed(chunks);
 
-    // A shorter new version would otherwise leave the old version's trailing chunks behind.
+    // A shorter new version would otherwise leave old trailing chunks behind
     await this.remove(doc.sourceType, doc.sourceId, namespace);
     await this.vectorStore.upsert(
       chunks.map((chunk, i) => ({
@@ -38,7 +38,7 @@ export class EmbedPipeline {
     return chunks.length;
   }
 
-  /** Removes a document's chunks, e.g. when its CMS block is unpublished or deleted. */
+  // e.g. when a CMS block is unpublished or deleted
   remove(sourceType: string, sourceId: string, namespace = 'default'): Promise<number> {
     return this.vectorStore.deleteByPrefix(vectorPrefixFor(sourceType, sourceId), namespace);
   }

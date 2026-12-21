@@ -3,7 +3,7 @@ import { BorrowStatus, CircleMemberKind, CircleMemberStatus, FriendshipStatus } 
 import { PrismaService } from "../../../prisma/prisma.service";
 import { NotificationsService } from "../notifications/notifications.service";
 
-/** Max people in a circle besides the owner: for now one, so a look is you plus one person. */
+// Max people in a circle besides the owner. One for now, so a look is you plus one
 export const CIRCLE_MEMBER_LIMIT = 1;
 
 export const USER_SUMMARY = { id: true, username: true, email: true, avatar: true } as const;
@@ -44,13 +44,13 @@ export class TwinCircleService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  // ─── Circle & members ──────────────────────────────────────────────────────
+  // Circle and members
 
   async ensureCircle(ownerId: string) {
     return this.prisma.twinCircle.upsert({ where: { ownerId }, create: { ownerId }, update: {} });
   }
 
-  /** Members with USER accounts get their live profile and twin merged in. */
+  // Members with accounts get their live profile and twin merged in
   private async enrich(members: Awaited<ReturnType<PrismaService["twinCircleMember"]["findMany"]>>) {
     const userIds = members.map((m) => m.userId).filter((id): id is string => Boolean(id));
     const [users, twins] = await Promise.all([
@@ -150,7 +150,7 @@ export class TwinCircleService {
   async updateMember(ownerId: string, memberId: string, input: ProfileMemberInput) {
     const member = await this.ownedMember(ownerId, memberId);
     if (member.kind === CircleMemberKind.USER) {
-      // A linked friend owns their own body details and twin; only the label is ours.
+      // A linked friend owns their body details and twin, only the label is ours
       return this.prisma.twinCircleMember.update({ where: { id: memberId }, data: { relation: text(input.relation, 30) } });
     }
     const name = input.name !== undefined ? text(input.name, 40) : member.name;
@@ -238,9 +238,9 @@ export class TwinCircleService {
     return { left: true };
   }
 
-  // ─── Access helpers (also used by Events) ──────────────────────────────────
+  // Access helpers, also used by Events
 
-  /** Circles the user can act in: their own, plus ones they've joined. */
+  // Circles the user owns or has joined
   async accessibleCircleIds(userId: string) {
     const own = await this.ensureCircle(userId);
     const joined = await this.prisma.twinCircleMember.findMany({
@@ -256,7 +256,7 @@ export class TwinCircleService {
     return this.prisma.twinCircle.findUniqueOrThrow({ where: { id: circleId } });
   }
 
-  /** Everyone in a circle: owner, active linked users and managed profiles. */
+  // Owner, active linked users and managed profiles
   async participants(circleId: string) {
     const circle = await this.prisma.twinCircle.findUniqueOrThrow({ where: { id: circleId } });
     const members = await this.prisma.twinCircleMember.findMany({
@@ -272,19 +272,19 @@ export class TwinCircleService {
     };
   }
 
-  /** Account holders in the circle (owner + active linked users). */
+  // Owner and active linked users
   async accountHolderIds(circleId: string) {
     const { circle, members } = await this.participants(circleId);
     return [circle.ownerId, ...members.filter((m) => m.kind === CircleMemberKind.USER && m.userId).map((m) => m.userId!)];
   }
 
-  /** A circle both users are account holders in, or null. */
+  // A circle both users hold accounts in, or null
   async sharedCircleId(a: string, b: string) {
     const [aIds, bIds] = await Promise.all([this.accessibleCircleIds(a), this.accessibleCircleIds(b)]);
     return aIds.find((id) => bIds.includes(id)) ?? null;
   }
 
-  // ─── Shared wardrobes ──────────────────────────────────────────────────────
+  // Shared wardrobes
 
   async memberWardrobe(viewerId: string, ownerId: string) {
     if (viewerId !== ownerId && !(await this.sharedCircleId(viewerId, ownerId))) {
@@ -307,7 +307,7 @@ export class TwinCircleService {
     }));
   }
 
-  // ─── Borrow / swap ─────────────────────────────────────────────────────────
+  // Borrow and swap
 
   async createBorrow(requesterId: string, input: BorrowInput) {
     const item = await this.prisma.wardrobeItem.findUnique({ where: { id: input.wardrobeItemId } });

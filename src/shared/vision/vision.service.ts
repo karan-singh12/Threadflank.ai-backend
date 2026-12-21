@@ -1,7 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { SdkService } from '../../sdk';
 
-/** JSON Schema subset both engines accept for structured output. */
+// JSON Schema subset both engines accept
 export type JsonSchema = {
   type: 'object' | 'array' | 'string' | 'number' | 'integer' | 'boolean';
   properties?: Record<string, JsonSchema>;
@@ -12,19 +12,19 @@ export type JsonSchema = {
 };
 
 export interface VisionRequest {
-  /** What to work out. The schema is appended for the engine that cannot take one natively. */
+  // The schema is added to the prompt for the engine that can't take one natively
   prompt: string;
-  /** Optional photo as a data URI. Without one this is a plain structured text call. */
+  // Data URI. Without a photo this is a plain structured text call
   image?: string;
   schema: JsonSchema;
-  /** Shown in the AI request log, e.g. "brand:abc" or "catalog:auto-tag". */
+  // Shown in the AI request log, e.g. "brand:abc"
   requestedBy: string;
   taskType: string;
 }
 
 const TIMEOUT_MS = 45_000;
 
-/** Thrown when neither engine is configured or both failed. `quota` tells the caller why, for its message. */
+// Neither engine is configured or both failed. quota says why
 export class VisionUnavailableError extends Error {
   constructor(
     message: string,
@@ -34,10 +34,7 @@ export class VisionUnavailableError extends Error {
   }
 }
 
-/**
- * Gemini's responseSchema is the OpenAPI subset with upper-case type names (STRING, OBJECT), while
- * the rest of the code writes ordinary JSON Schema. Converted here, once, recursively.
- */
+// Gemini wants upper-case OpenAPI type names (STRING, OBJECT), the rest of the code uses JSON Schema
 export function toGeminiSchema(s: JsonSchema): Record<string, unknown> {
   const out: Record<string, unknown> = { type: s.type.toUpperCase() };
   if (s.description) out.description = s.description;
@@ -48,10 +45,7 @@ export function toGeminiSchema(s: JsonSchema): Record<string, unknown> {
   return out;
 }
 
-/**
- * Reads the model's answer as JSON. Engines sometimes wrap it in a ```json fence or add a sentence
- * around it even when asked not to, so this takes the outermost {...} rather than trusting the text.
- */
+// Engines sometimes wrap the JSON in a fence or a sentence, so take the outermost {...}
 export function parseJsonAnswer<T>(text: string): T {
   const trimmed = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
   try {
@@ -64,13 +58,9 @@ export function parseJsonAnswer<T>(text: string): T {
   }
 }
 
-/**
- * Looks at a photo (or just a brief) and answers in JSON: what a garment is, whether a photo is fit
- * for try-on, a product description. Gemini goes first because it takes a response schema natively;
- * OpenAI is the fallback, told the schema in the prompt. Both are already configured for the text
- * features, and text quota is separate from image-generation quota, so this works on keys whose
- * image quota is exhausted.
- */
+// Structured JSON answers about a photo or a brief (garment type, try-on fitness, descriptions).
+// Gemini first since it takes a response schema natively, OpenAI as fallback. Uses text quota,
+// so it works even when image quota is exhausted
 @Injectable()
 export class VisionService {
   private readonly logger = new Logger(VisionService.name);
@@ -192,7 +182,7 @@ export class VisionService {
         requestedBy: o.req.requestedBy,
       });
     } catch {
-      /* logging never breaks a request */
+      // logging never breaks a request
     }
   }
 }

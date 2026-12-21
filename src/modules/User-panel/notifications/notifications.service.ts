@@ -17,31 +17,24 @@ export class NotificationsService {
     private readonly prisma: PrismaService,
   ) {}
 
-  /** Sends a generic socket notification to a specific user */
   async sendNotification(userId: string, event: string, payload: Record<string, any>) {
     this.pushGateway.notify(userId, event, payload);
   }
 
-  /** Sends a socket notification for a new friend request */
   async sendFriendRequestNotification(targetUserId: string, request: Record<string, any>) {
     this.pushGateway.notifyFriendRequest(targetUserId, request);
   }
 
-  /** Sends a socket notification for a accepted friend request */
   async sendFriendAcceptedNotification(targetUserId: string, friendship: Record<string, any>) {
     this.pushGateway.notifyFriendAccepted(targetUserId, friendship);
   }
 
-  /** Sends a socket notification for a new message */
   async sendNewMessageNotification(targetUserId: string, message: Record<string, any>) {
     this.pushGateway.notifyNewMessage(targetUserId, message);
   }
 
-  /**
-   * Stores an in-app notification (so it survives being offline) and pushes it
-   * live as `notification:new`. Never throws — a failed notification must not
-   * break the action that triggered it.
-   */
+  // Stored so it survives being offline, and pushed live as notification:new.
+  // Never throws, a failed notification must not break the action behind it
   async create(userId: string, input: NotificationInput) {
     try {
       const row = await this.prisma.notification.create({

@@ -14,7 +14,7 @@ const paging = (q: { page?: unknown; limit?: unknown }, max = 100) => {
   return { page, limit, skip: (page - 1) * limit };
 };
 
-/** Audit log viewer, community moderation and the extra dashboard counters. */
+// Audit log viewer, community moderation and extra dashboard counters
 @Injectable()
 export class AdminOpsService {
   constructor(
@@ -51,7 +51,7 @@ export class AdminOpsService {
     return { entityTypes: entityTypes.map((e) => e.entityType), admins };
   }
 
-  /** Counters for the dashboard's "Community & AI" row. */
+  // Counters for the dashboard's "Community & AI" row
   async overview() {
     const since = new Date(Date.now() - DAY_MS);
     const [circles, members, upcoming, events, borrowPending, borrowActive, stylistsPending, stylistsVerified, shares, shareOpens, aiDay, aiFailedDay, widgetSessions] =

@@ -7,7 +7,7 @@ export class SetPlanDto {
   @IsIn(['FREE', 'GROWTH', 'PRO'])
   plan!: 'FREE' | 'GROWTH' | 'PRO';
 
-  /** How long a paid plan runs from today. Ignored for Free. */
+  // How long a paid plan runs from today, ignored for Free
   @IsOptional()
   @Type(() => Number)
   @IsInt()

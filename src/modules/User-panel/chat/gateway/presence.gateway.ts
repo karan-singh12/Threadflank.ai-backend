@@ -49,7 +49,7 @@ export class PresenceGateway
       const userId = payload.userId;
       client.data.userId = userId;
 
-      // Join personal room and await to ensure state is populated
+      // Await the join so the room state is ready
       await client.join(`user:${userId}`);
 
       let onlineCount = 1;
@@ -67,7 +67,6 @@ export class PresenceGateway
         onlineCount = localSockets ? localSockets.size : 1;
       }
 
-      // Update database status
       await this.prisma.user.update({
         where: { id: userId },
         data: {
@@ -77,14 +76,14 @@ export class PresenceGateway
         },
       });
 
-      // Send the list of currently online user IDs to the connected client
+      // Tell the new client who is online
       const onlineUsers = await this.prisma.user.findMany({
         where: { isOnline: true },
         select: { id: true },
       });
       client.emit("initialOnlineUsers", onlineUsers.map((u) => u.id));
 
-      // Broadcast presence only if it is the first tab connecting
+      // Only announce presence for the user's first tab
       if (onlineCount === 1) {
         this.server.emit("userOnline", { userId });
       }
@@ -105,8 +104,8 @@ export class PresenceGateway
           await clientRedis.srem(`online_user:${userId}`, client.id);
           onlineCount = await clientRedis.scard(`online_user:${userId}`);
         } else {
-          // Socket.io has already removed this socket from the room on disconnect.
-          // Therefore, the size of localSockets is exactly the number of OTHER active sessions/tabs.
+          // Socket.IO already removed this socket from the room, so this is
+          // the number of other open tabs
           const localSockets = (this.server as any).adapter.rooms.get(`user:${userId}`);
           onlineCount = localSockets ? localSockets.size : 0;
         }
@@ -115,11 +114,10 @@ export class PresenceGateway
         onlineCount = localSockets ? localSockets.size : 0;
       }
 
-      // If no active socket sessions remain, update DB and broadcast offline
+      // Last tab closed, mark offline
       if (onlineCount === 0) {
-        // Nest calls this hook without awaiting it, so a failed write here would be an
-        // unhandled rejection that stops the whole server. updateMany also tolerates a
-        // user that no longer exists.
+        // Nest doesn't await this hook, so a failed write would be an unhandled
+        // rejection. updateMany also tolerates a user that no longer exists
         try {
           await this.prisma.user.updateMany({
             where: { id: userId },
@@ -141,4 +139,3 @@ export class PresenceGateway
     }
   }
 }
-

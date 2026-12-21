@@ -6,7 +6,7 @@ import { BrandAuthGuard, CurrentBrand } from '../auth/brand-auth.guard';
 import { AuthenticatedBrand } from '../auth/brand-jwt.strategy';
 import { InviteMemberDto, SetMemberActiveDto, SetMemberRoleDto } from '../dto/brand-common.dto';
 
-/** The brand owner adds teammates; they set their own password from an emailed link. */
+// The brand owner adds teammates; they set their own password from an emailed link
 @ApiTags('Brand Panel — Team')
 @ApiBearerAuth()
 @UseGuards(BrandAuthGuard)

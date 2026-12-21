@@ -13,7 +13,7 @@ export class CreateContentBlockDto {
   @IsString()
   title?: string;
 
-  /** Flexible JSON payload — shape depends on `type` (rich blocks, FAQ Q&A, plain legal text, etc). */
+  // Shape depends on type (rich blocks, FAQ, legal text)
   @IsDefined()
   body: unknown;
 }

@@ -15,6 +15,6 @@ export class CreateCallLogDto {
 
   @IsInt()
   @Min(0)
-  /** Call duration in seconds */
+  // seconds
   duration: number;
 }

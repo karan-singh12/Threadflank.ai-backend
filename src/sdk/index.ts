@@ -1,6 +1,5 @@
-// Public entry point of the GenAI SDK. The rest of the app should depend on
-// SdkModule/SdkService — nothing under sdk/core, sdk/chains, sdk/agents, sdk/rag
-// etc. is meant to be imported directly from outside this folder.
+// Public entry point of the GenAI SDK. The app uses SdkModule and SdkService,
+// nothing else in this folder is meant to be imported from outside
 export { SdkModule } from './sdk.module';
 export { SdkService } from './sdk.service';
 export type { CaptionPromptInput } from './prompts/caption-generation.prompt';

@@ -8,10 +8,6 @@ import { PrismaModule } from '../../../prisma/prisma.module';
 import { AuthModule } from '../../User-panel/auth/auth.module';
 import { AppLogger } from '../../../shared/logger/logger.service';
 
-/**
- * Admin Module — manages dashboard statistics, user profiles, system audits,
- * and exportable activity report generators.
- */
 @Module({
   imports: [PrismaModule, AuthModule],
   controllers: [DashboardController, AdminUsersController, ReportsController],
@@ -19,4 +15,3 @@ import { AppLogger } from '../../../shared/logger/logger.service';
   exports: [AdminService, ReportsService],
 })
 export class AdminModule {}
-

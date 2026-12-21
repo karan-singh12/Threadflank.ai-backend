@@ -4,6 +4,6 @@ export class SendFriendRequestDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(255)
-  /** Username or email of the user to add as a friend */
+  // Username or email
   identifier: string;
 }

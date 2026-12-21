@@ -39,8 +39,7 @@ const PROVIDERS = [
   SdkService,
 ];
 
-/** Public facade module for GenAI capability. Import this and inject SdkService —
- * nothing else in sdk/ is exported, so LangChain/provider details stay contained. */
+// Import this and inject SdkService, nothing else in sdk/ is exported
 @Module({
   imports: [PrismaModule, CacheModule, AuthModule],
   controllers: [SdkController],

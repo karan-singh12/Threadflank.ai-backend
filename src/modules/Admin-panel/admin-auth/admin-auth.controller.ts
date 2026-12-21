@@ -16,7 +16,7 @@ import { MESSAGES } from '../../../common/constants/messages.constant';
 import { AdminRole } from '@prisma/client';
 
 @ApiTags('Admin Panel Auth')
-// Brute-force guard for login/signup/password reset.
+// Brute-force guard for login, signup and password reset
 @Throttle({ default: { limit: 10, ttl: 60_000 } })
 @Controller('admin-panel/auth')
 export class AdminAuthController {

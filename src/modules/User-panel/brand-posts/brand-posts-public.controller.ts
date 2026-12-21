@@ -9,10 +9,8 @@ import { OptionalAuthGuard } from '../../../common/guards/optional-auth.guard';
 import { MESSAGES } from '../../../common/constants/messages.constant';
 import { getClientIp } from '../../../common/utils/client-ip.util';
 
-/**
- * App-facing Discover/Trending feed and engagement. The route stays /brand-posts so the app keeps working,
- * but it now reads the brands' catalog: a catalog piece is the post.
- */
+// Discover feed and engagement for the apps. The route stays /brand-posts for existing clients,
+// but it reads the brands' catalog now, a catalog piece is the post
 @ApiTags('Brand Posts (App)')
 @ApiBearerAuth()
 @Controller('brand-posts')

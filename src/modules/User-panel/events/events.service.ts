@@ -47,7 +47,7 @@ export class EventsService {
     };
   }
 
-  /** Makes sure every current circle participant has a plan row (circles change after events are made). */
+  // Every current circle member gets a plan row, circles change after events are made
   private async syncPlans(eventId: string, circleId: string) {
     const { circle, members } = await this.circles.participants(circleId);
     const existing = await this.prisma.eventOutfitPlan.findMany({ where: { eventId }, select: { userId: true, memberId: true } });
@@ -63,7 +63,7 @@ export class EventsService {
     if (rows.length) await this.prisma.eventOutfitPlan.createMany({ data: rows, skipDuplicates: true });
   }
 
-  /** Keeps the event's GRWM group chat in step with the circle's account holders. */
+  // Keeps the GRWM group chat in step with the circle's account holders
   private async syncGroup(eventId: string) {
     const event = await this.prisma.event.findUniqueOrThrow({ where: { id: eventId } });
     const holders = await this.circles.accountHolderIds(event.circleId);
@@ -163,7 +163,7 @@ export class EventsService {
       .map((p) => {
         const member = p.memberId ? memberById.get(p.memberId) : undefined;
         const holder = p.userId ? holderById.get(p.userId) : undefined;
-        if (p.memberId && !member) return null; // Removed from the circle since.
+        if (p.memberId && !member) return null; // removed from the circle since
         const twin = p.userId ? twinById.get(p.userId) : undefined;
         return {
           ...p,
@@ -193,7 +193,7 @@ export class EventsService {
     };
   }
 
-  /** Same main colour or the very same look on two people → flag it. */
+  // Flags the same main colour or the very same look on two people
   private clashes(plans: { id: string; color: string | null; lookId: string | null; person: { name: string } }[]) {
     const warnings: { type: "COLOR" | "LOOK"; message: string; planIds: string[] }[] = [];
     const byColor = new Map<string, typeof plans>();
@@ -254,7 +254,7 @@ export class EventsService {
     await this.prisma.eventOutfitPlan.update({ where: { id: planId }, data });
     const full = await this.get(userId, eventId);
 
-    // Live update for everyone in the GRWM session (socket only, not stored).
+    // Live update for the GRWM session, socket only, not stored
     const holders = await this.circles.accountHolderIds(event.circleId);
     for (const id of holders) {
       if (id !== userId) await this.notifications.sendNotification(id, "event:planUpdated", { eventId, planId });
@@ -289,7 +289,7 @@ export class EventsService {
     return { groupId, live };
   }
 
-  /** Runs the Occasion Planner agent over the plan owner's wardrobe for this event. */
+  // Runs the Occasion Planner over the owner's wardrobe for this event
   async suggest(userId: string, eventId: string, planId: string) {
     const event = await this.access(userId, eventId);
     const plan = await this.prisma.eventOutfitPlan.findFirst({ where: { id: planId, eventId } });
@@ -306,24 +306,20 @@ export class EventsService {
     return { ...plan2, brandPicks };
   }
 
-  /**
-   * What the planner said is missing, kept for brands' wardrobe-gap insight. Only the occasion and the
-   * item text are stored, never who asked, so it can't be traced back to a shopper. Never throws.
-   */
+  // Missing items the planner found, kept for brands' wardrobe-gap insight. Only the occasion
+  // and item text are stored, never who asked. Never throws
   private async recordGaps(occasion: string, outfits: unknown) {
     try {
       const list = (outfits as { outfits?: { missing?: { item?: unknown }[] }[] } | null)?.outfits ?? [];
       const items = [...new Set(list.flatMap((o) => (o.missing ?? []).map((m) => (typeof m.item === "string" ? m.item.trim().toLowerCase().slice(0, 60) : ""))).filter(Boolean))].slice(0, 10);
       if (items.length) await this.prisma.plannerGap.createMany({ data: items.map((item) => ({ occasion: occasion.trim().slice(0, 60), item })) });
     } catch {
-      /* insight data must never break the planner */
+      // insight data must never break the planner
     }
   }
 
-  /**
-   * Live brand pieces tagged for this occasion, most tried-on first: what brands tag in their catalog
-   * shows up here, next to the ideas from the shopper's own wardrobe.
-   */
+  // Live brand pieces tagged for this occasion, most tried-on first,
+  // shown next to ideas from the shopper's own wardrobe
   private async brandPicks(eventType: string) {
     const occasions = await this.prisma.discoverCategory.findMany({ where: { kind: "OCCASION", isActive: true }, select: { name: true } });
     const t = eventType.toLowerCase();

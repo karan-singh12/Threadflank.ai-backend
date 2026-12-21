@@ -17,8 +17,7 @@ export interface AiRequestLogInput {
   metadata?: Record<string, unknown>;
 }
 
-/** Persists AiRequestLog rows so which provider/model served each request — and its
- * token usage and estimated cost — is visible for cost tracking and debugging. Never throws. */
+// Saves which provider and model served each request, with tokens and estimated cost. Never throws
 @Injectable()
 export class AiRequestLoggerService {
   constructor(
@@ -33,8 +32,8 @@ export class AiRequestLoggerService {
       totalTokens: input.usage?.totalTokens,
     });
 
-    // The eval harness asks questions *about* this table, so it must be able to stop writing to
-    // it — otherwise a run changes the very numbers it is checking. Never set in production.
+    // The SQL eval asks questions about this table, so it turns logging off or a run would
+    // change the numbers it checks. Never set in production
     if (process.env.AI_REQUEST_LOG === 'off') return;
 
     try {
@@ -50,7 +49,7 @@ export class AiRequestLoggerService {
           success: input.success,
           errorMessage: input.errorMessage?.slice(0, 1000) ?? null,
           requestedBy: input.requestedBy ?? null,
-          // A failed call that never reached the model is not billed.
+          // A call that never reached the model isn't billed
           costUsd: input.success ? estimateCostUsd(input.model, input.usage) : null,
           outputUrl: input.outputUrl ?? null,
           metadata: (input.metadata as any) ?? undefined,

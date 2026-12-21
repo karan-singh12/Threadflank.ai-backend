@@ -2,11 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { RedisService } from '../../cache/redis.service';
 import { ChatMessage } from '../core/providers/provider.types';
 
-const DEFAULT_TTL_SECONDS = 60 * 60; // 1h
+const DEFAULT_TTL_SECONDS = 60 * 60;
 const MAX_MESSAGES = 20;
 
-/** Short-lived per-user conversation memory for agent sessions (e.g. a multi-turn
- * occasion-planner refinement), backed by the existing shared Redis client/config. */
+// Short-lived per-user memory for multi-turn agent sessions, stored in Redis
 @Injectable()
 export class ConversationMemoryStore {
   constructor(private readonly redis: RedisService) {}

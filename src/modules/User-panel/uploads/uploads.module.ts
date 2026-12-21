@@ -12,4 +12,3 @@ import { StorageModule } from "../../../shared/storage/storage.module";
   exports: [UploadsService, StorageModule],
 })
 export class UploadsModule {}
-

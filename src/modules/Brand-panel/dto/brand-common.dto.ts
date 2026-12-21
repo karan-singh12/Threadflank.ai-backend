@@ -524,7 +524,7 @@ export class UpdateDropDto {
 
 export const VIDEO_PRESET_IDS = ['studio_turn', 'runway_walk', 'festive_twirl', 'red_carpet', 'silk_motion', 'velvet_glow'] as const;
 
-/** Start an AI motion video from one of the brand's garments or an uploaded photo. */
+// Start an AI motion video from one of the brand's garments or an uploaded photo
 export class CreateBrandVideoDto {
   @ApiPropertyOptional({ example: 'prod_01', description: "One of the brand's garments; its first photo is used" })
   @IsString()
@@ -555,10 +555,10 @@ export class CreateBrandVideoDto {
 }
 
 export const REEL_STYLE_IDS = ['lookbook', 'drop_teaser', 'festive_edit', 'detail_study'] as const;
-/** Reel lengths a brand can ask for, in seconds (re-exported by ai-studio/reel-styles.ts). */
+// Reel lengths a brand can ask for, in seconds (re-exported by ai-studio/reel-styles.ts)
 export const REEL_LENGTHS = [15, 30, 45] as const;
 
-/** One outfit in a reel: a garment from the catalog or a photo the brand uploaded. */
+// One outfit in a reel: a garment from the catalog or a photo the brand uploaded
 export class BrandReelShotDto {
   @ApiPropertyOptional({ example: 'prod_01', description: "One of the brand's garments; its first photo is used" })
   @IsString()

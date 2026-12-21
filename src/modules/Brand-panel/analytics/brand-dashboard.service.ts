@@ -11,12 +11,12 @@ export interface DashboardAlert {
   tone: AlertTone;
   title: string;
   detail?: string;
-  /** Where in the panel to act on it. */
+  // Where in the panel to act on it
   href?: string;
 }
 
 const DAY = 86_400_000;
-/** A piece needs this many try-ons before its click-through is worth flagging. */
+// A piece needs this many try-ons before its click-through is worth flagging
 const MISSED_MIN_DRAPES = 5;
 const MISSED_MAX_RATE = 0.05;
 
@@ -26,7 +26,7 @@ function inWords(ms: number) {
   return h < 24 ? `${plural(Math.max(1, h), 'hour')}` : `${plural(Math.round(h / 24), 'day')}`;
 }
 
-/** The dashboard's "what should I look at" layer: rank, the pieces that slip, and alerts. */
+// The dashboard's "what should I look at" layer: rank, the pieces that slip, and alerts
 @Injectable()
 export class BrandDashboardService {
   constructor(
@@ -34,7 +34,7 @@ export class BrandDashboardService {
     private readonly rankings: RankingService,
   ) {}
 
-  /** Rank, score, the gap to the next place, and the few things most likely to raise it. */
+  // Rank, score, the gap to the next place, and the few things most likely to raise it
   async ranking(brandId: string) {
     const [standing, upcoming, photosNeedingWork, noBuyLink] = await Promise.all([
       this.rankings.forBrand(brandId),
@@ -45,7 +45,7 @@ export class BrandDashboardService {
     return { ...standing, tips: rankingTips(standing.breakdown, { upcomingLaunch: upcoming > 0, photosNeedingWork, noBuyLink }).slice(0, 4) };
   }
 
-  /** Pieces shoppers try on a lot but rarely click through to buy: a price, size or photo question. */
+  // Pieces shoppers try on a lot but rarely click through to buy: a price, size or photo question
   async missed(brandId: string, days = 30, limit = 5) {
     const since = new Date(Date.now() - days * DAY);
     const rows = await this.prisma.$queryRaw<{ productId: string; drapes: number; clicks: number }[]>(Prisma.sql`
@@ -72,7 +72,7 @@ export class BrandDashboardService {
     });
   }
 
-  /** Up to six alerts, most useful first. Each is worked out from live data, so nothing needs dismissing. */
+  // Up to six alerts, most useful first. Each is worked out from live data, so nothing needs dismissing
   async alerts(brandId: string): Promise<DashboardAlert[]> {
     const now = Date.now();
     const out: DashboardAlert[] = [];

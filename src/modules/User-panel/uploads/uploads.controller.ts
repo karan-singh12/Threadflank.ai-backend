@@ -5,10 +5,9 @@ import { UploadsService } from "./uploads.service";
 import { MultipartInterceptor } from "../../../common/interceptors/multipart.interceptor";
 import { AuthGuard } from "../../../common/guards/auth.guard";
 
-// Upload tier: 20 uploads / minute per IP
+// 20 uploads per minute per IP
 @Throttle({ default: { limit: 20, ttl: 60_000 } })
 @Controller("uploads")
-
 export class UploadsController {
   constructor(private readonly uploadsService: UploadsService) {}
 

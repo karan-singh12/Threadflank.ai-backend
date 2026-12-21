@@ -12,14 +12,8 @@ type Prediction = {
     error?: string;
 };
 
-/**
- * Replicate image provider.
- *
- * For jobs that carry a `replicate.run` function (e.g. IDM-VTON, FLUX Kontext)
- * that function is called directly so the caller retains full control of the
- * model input. For generic jobs the provider falls back to
- * `black-forest-labs/flux-schnell`.
- */
+// Jobs with their own replicate.run (IDM-VTON, FLUX Kontext) call it directly,
+// anything else uses flux-schnell
 @Injectable()
 export class ReplicateImageProvider implements ImageProvider {
     private readonly logger = new Logger(ReplicateImageProvider.name);
@@ -37,13 +31,12 @@ export class ReplicateImageProvider implements ImageProvider {
             throw new Error('REPLICATE_API_TOKEN is not configured.');
         }
 
-        // Use the caller-supplied runner when available (IDM-VTON, FLUX Kontext, etc.)
         if (job.replicate?.run) {
             const url = await job.replicate.run();
             return { url, provider: 'replicate', model: job.replicate.model };
         }
 
-        // Generic fallback: FLUX Schnell (fast, no image inputs required)
+        // flux-schnell is fast and needs no input images
         const model = 'black-forest-labs/flux-schnell';
         const url = await this.runOfficialModel(model, {
             prompt: job.prompt,
@@ -52,7 +45,7 @@ export class ReplicateImageProvider implements ImageProvider {
         return { url, provider: 'replicate', model };
     }
 
-    // ── Shared Replicate utilities (used by DrapeService run() closures too) ────
+    // Also used by DrapeService's run() closures
 
     async runOfficialModel(
         model: string,
@@ -134,7 +127,6 @@ export class ReplicateImageProvider implements ImageProvider {
         );
     }
 
-    /** Convenience getter so DrapeService closures can access the token. */
     getToken(): string {
         return this.token;
     }

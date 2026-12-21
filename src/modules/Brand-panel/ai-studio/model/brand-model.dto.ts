@@ -4,12 +4,8 @@ import { AVATAR_AGE_IDS, AVATAR_GENDER_IDS, AVATAR_HAIR_IDS, AVATAR_SKIN_IDS } f
 import { BACKDROP_PRESET_IDS, FRAMING_PRESET_IDS, MODEL_PRESET_IDS, POSE_PRESET_IDS } from './model-presets';
 import { PHOTO_TOOL_IDS, type PhotoToolId } from './photo-tools';
 
-/**
- * One model shoot: whose garment, on which model, held how, against what.
- *
- * Every preset is validated against the lists in `model-presets.ts`, so the prompt the engine is
- * given is always words we wrote — a brand can pick from the cast, it cannot write the cast.
- */
+// One model shoot. Every preset is checked against model-presets.ts, so the engine only
+// gets words we wrote: a brand picks from the cast, it can't write it
 export class CreateModelShotDto {
   @ApiPropertyOptional({ example: 'prod_01', description: "One of the brand's garments; its first photo is the piece" })
   @IsString()
@@ -54,7 +50,7 @@ export class CreateModelShotDto {
   direction?: string;
 }
 
-/** One photo tool run (see photo-tools.ts). */
+// One photo tool run (see photo-tools.ts)
 export class PhotoToolDto {
   @ApiProperty({ enum: PHOTO_TOOL_IDS })
   @IsIn(PHOTO_TOOL_IDS)
@@ -89,7 +85,7 @@ export class PhotoToolDto {
   headline?: string;
 }
 
-/** A brand's own model: fixed choices only, so the engine is always given words we wrote. */
+// Fixed choices only, so the engine always gets words we wrote
 export class CreateAvatarDto {
   @ApiProperty({ example: 'Aanya' })
   @IsString()

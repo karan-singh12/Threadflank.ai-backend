@@ -9,13 +9,13 @@ export type LibraryItem = {
   kind: LibraryKind;
   id: string;
   title: string;
-  /** Image or video address; empty for copy. */
+  // Image or video URL, empty for copy
   url: string;
-  /** The text, for copy; a short note (prompt or style) for media. */
+  // The text for copy, a short note for media
   text: string;
-  /** e.g. "Instagram caption" for copy, "Slim · studio" for a model shot. */
+  // e.g. "Instagram caption" or "Slim · studio"
   detail: string;
-  /** Media only: whether it shows in the shopper Feed. Copy never does, so it has no value. */
+  // Media only: whether it shows in the shopper Feed
   inFeed?: boolean;
   folder: string | null;
   tags: string[];
@@ -25,18 +25,15 @@ export type LibraryItem = {
 const PER_KIND = 300;
 const clean = (s: string) => s.trim().replace(/\s+/g, ' ');
 
-/** Folder and tag rules, kept small and predictable. Exported for tests. */
+// Folder and tag limits, exported for tests
 export function normaliseMeta(input: { folder?: string | null; tags?: string[] }) {
   const folder = input.folder === undefined ? undefined : input.folder === null ? null : clean(input.folder).slice(0, 40) || null;
   const tags = input.tags === undefined ? undefined : [...new Set(input.tags.map((t) => clean(t).toLowerCase().slice(0, 24)).filter(Boolean))].slice(0, 12);
   return { folder, tags };
 }
 
-/**
- * The Content Library (blueprint 3.11): everything a brand made in AI Studio in one place, saved
- * copy, model shots, videos and reels, with its own folders and tags. Items stay in their own
- * tables; the folders and tags sit alongside in BrandLibraryMeta.
- */
+// Everything a brand made in AI Studio in one place: copy, model shots, videos and reels.
+// Items stay in their own tables, folders and tags live in BrandLibraryMeta
 @Injectable()
 export class ContentLibraryService {
   constructor(private readonly prisma: PrismaService) {}
@@ -84,7 +81,7 @@ export class ContentLibraryService {
     };
   }
 
-  /** Files an item in a folder and/or sets its tags. Only the brand's own items can be changed. */
+  // Only the brand's own items can be changed
   async setMeta(brandId: string, kind: string, itemId: string, input: { folder?: string | null; tags?: string[] }) {
     if (!(LIBRARY_KINDS as readonly string[]).includes(kind)) throw new BadRequestException('Unknown item type.');
     const where = { id: itemId, brandId };
@@ -106,10 +103,7 @@ export class ContentLibraryService {
     return { kind, id: itemId, folder: row.folder, tags: row.tags };
   }
 
-  /**
-   * Shows a model shot, video or reel in the shopper Feed, or takes it out. Everything is in the
-   * Feed by default; this is the brand's way to keep a render to itself. Copy never shows there.
-   */
+  // Media is in the Feed by default, this lets a brand keep a render to itself. Copy never shows there
   async setInFeed(brandId: string, kind: string, itemId: string, show: boolean) {
     if (kind !== 'photo' && kind !== 'video' && kind !== 'reel') throw new BadRequestException('Only model shots, videos and reels can be shown in the Feed.');
     const where = { id: itemId, brandId };

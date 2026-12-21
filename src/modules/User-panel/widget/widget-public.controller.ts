@@ -1,12 +1,6 @@
 import { BadRequestException, Body, Controller, Get, HttpCode, Post, Query, Req } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { AdminRole } from '@prisma/client';
-import { AdminAuthGuard } from '../../Admin-panel/admin-auth/guards/admin-auth.guard';
-import { AdminRolesGuard } from '../../Admin-panel/admin-auth/guards/admin-roles.guard';
-import { AdminRoles } from '../../../common/decorators/admin-roles.decorator';
-import { CurrentAdmin } from '../../../common/decorators/current-admin.decorator';
-import { AuthenticatedAdmin } from '../../../common/interfaces/admin-jwt-payload.interface';
+import { ApiTags } from '@nestjs/swagger';
 import { WidgetService, type WidgetSessionInput } from '../../Admin-panel/widget/widget.service';
 import { WidgetTryOnService } from './widget-tryon.service';
 
@@ -23,10 +17,8 @@ export class WidgetPublicController {
     return { data: await this.widget.config(key, origin) };
   }
 
-  /**
-   * The widget's try-on: multipart with "selfie" (file), "garmentUrl", "garmentCategory" and "productUrl",
-   * plus the x-widget-key and x-widget-origin headers. The selfie is read into memory and never stored.
-   */
+  // Multipart with selfie (file), garmentUrl, garmentCategory and productUrl, plus the
+  // x-widget-key and x-widget-origin headers. The selfie stays in memory and is never stored
   @Post('tryon')
   @HttpCode(200)
   @Throttle({ default: { limit: 6, ttl: 60_000 } })

@@ -6,7 +6,6 @@ export interface OccasionPromptInput {
   notes?: string;
 }
 
-/** v1 — system prompt for the occasion-planner agent (PRD §4.4). */
 export function occasionPlannerSystemPrompt(): string {
   return [
     'You are Threadflank\'s Occasion Planner. Given an event and a user\'s existing wardrobe',

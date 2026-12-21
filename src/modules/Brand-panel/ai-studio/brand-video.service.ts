@@ -8,25 +8,21 @@ import { CreateBrandVideoDto } from '../dto/brand-common.dto';
 import { MOTION_PRESETS, VIDEO_NEGATIVE_PROMPT, buildVideoPrompt, findPreset } from './video-presets';
 import { VIDEO_ENGINES, engineById, pickVideoEngine, type VideoEngine } from './video-engines';
 
-/** Credits one motion video costs. Taken when the render starts, given back if it fails. */
+// Taken when the render starts, refunded if it fails
 export const VIDEO_COST = 15;
-/** Renders one brand can have going at once. */
+// Renders one brand can run at once
 const MAX_IN_PROGRESS = 2;
-/** A render still unfinished after this long is treated as failed (and refunded). */
+// Unfinished after this long counts as failed and is refunded
 const GIVE_UP_AFTER_MS = 20 * 60_000;
 
 type VideoRow = Awaited<ReturnType<PrismaService['brandVideo']['findFirstOrThrow']>>;
 
-/**
- * AI motion videos for brands. A render takes minutes, so it is a job stored in `BrandVideo`:
- * starting one takes the credits and hands the photo to the engine; checking on it (when the studio
- * polls, or lists the brand's videos) asks the engine how it is going, stores the finished clip in
- * our own storage, or marks it failed and gives the credits back exactly once.
- */
+// Motion videos take minutes, so each is a job in BrandVideo. Starting takes the credits and sends
+// the photo to the engine. Each check stores the finished clip, or marks it failed and refunds once
 @Injectable()
 export class BrandVideoService {
   private readonly logger = new Logger(BrandVideoService.name);
-  /** Overridable in tests. */
+  // overridable in tests
   engines: VideoEngine[] = VIDEO_ENGINES;
 
   constructor(
@@ -39,7 +35,7 @@ export class BrandVideoService {
     return MOTION_PRESETS;
   }
 
-  /** Whether videos can be rendered right now, and with what. The studio uses this to set itself up. */
+  // The studio uses this to set itself up
   async status() {
     const picked = await pickVideoEngine(this.engines);
     return {
@@ -56,7 +52,7 @@ export class BrandVideoService {
     const preset = findPreset(dto.presetId);
     if (!preset) throw new BadRequestException('Choose one of the motion looks.');
 
-    // The photo is the brand's own garment, or a photo it uploaded; never a made-up default.
+    // The brand's own garment or an uploaded photo, never a made-up default
     const garment = dto.garmentId ? await this.catalog.findOne(brandId, dto.garmentId) : undefined;
     const sourceImageUrl = dto.customImageUrl?.trim() || garment?.images?.[0];
     if (!sourceImageUrl) throw new BadRequestException('Choose a garment that has a photo, or upload one, before rendering.');
@@ -113,14 +109,14 @@ export class BrandVideoService {
     return { video: this.toView(video), remainingCredits: remaining };
   }
 
-  /** One video, after checking on it if it is still rendering. */
+  // Checks on it first if it's still rendering
   async get(brandId: string, id: string) {
     const row = await this.prisma.brandVideo.findFirst({ where: { id, brandId } });
     if (!row) throw new NotFoundException('Video not found.');
     return this.toView(await this.advance(row));
   }
 
-  /** The brand's videos, newest first. Renders still going are checked on the way. */
+  // Newest first, renders still going are checked on the way
   async list(brandId: string) {
     const rows = await this.prisma.brandVideo.findMany({ where: { brandId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 60 });
     const checked = await Promise.all(rows.map((r) => (r.status === 'RENDERING' ? this.advance(r) : r)));
@@ -135,7 +131,7 @@ export class BrandVideoService {
     return { success: true, id };
   }
 
-  /** Asks the engine how a render is going and records the outcome. Never throws for engine errors. */
+  // Never throws for engine errors
   private async advance(row: VideoRow): Promise<VideoRow> {
     if (row.status !== 'RENDERING') return row;
     if (Date.now() - row.createdAt.getTime() > GIVE_UP_AFTER_MS) return this.fail(row, 'The render took too long and was stopped.');
@@ -148,7 +144,7 @@ export class BrandVideoService {
       if (result.state === 'failed') return this.fail(row, result.reason);
 
       const saved = await this.storage.save({ buffer: result.video, filename: `brand-video-${row.id}.mp4`, folder: 'brand-videos', mimetype: result.mimeType || 'video/mp4' });
-      // Only the request that flips it from RENDERING stores the result; a parallel check just reads it.
+      // Only the request that flips it from RENDERING stores the result
       const { count } = await this.prisma.brandVideo.updateMany({
         where: { id: row.id, status: 'RENDERING' },
         data: { status: 'READY', videoUrl: saved.url, finishedAt: new Date(), error: null },
@@ -156,13 +152,13 @@ export class BrandVideoService {
       if (!count) this.logger.debug(`Video ${row.id} was finished by another request`);
       return this.prisma.brandVideo.findUniqueOrThrow({ where: { id: row.id } });
     } catch (err) {
-      // A network blip or storage hiccup is retried on the next check, not counted as a failure.
+      // A network or storage blip is retried on the next check, not counted as a failure
       this.logger.warn(`Checking video ${row.id} failed: ${err}`);
       return row;
     }
   }
 
-  /** Marks a render failed and gives the credits back, once. */
+  // Marks the render failed and refunds once
   private async fail(row: VideoRow, reason: string): Promise<VideoRow> {
     const { count } = await this.prisma.brandVideo.updateMany({
       where: { id: row.id, status: 'RENDERING', refunded: false },

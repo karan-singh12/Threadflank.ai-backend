@@ -7,25 +7,20 @@ import { TtlCache } from '../../../common/cache/ttl-cache';
 import { WITH_COUNTS, toPublicProduct } from '../catalog/brand-catalog.service';
 import { Activity, Breakdown, Standing, monthKey, monthProgress, monthRange, nextRankGap, previousMonth, rankAll, scoreOf } from './ranking-formula';
 
-/** Anonymous events count, but only up to this many per piece per day, so a script can't buy a rank. */
+// Anonymous events count, but only up to this many per piece per day, so a script can't buy a rank
 const ANON_CAP = { views: 500, other: 50 } as const;
 const LIVE_STANDINGS_MS = 10 * 60_000;
 
 type BrandCard = { id: string; name: string; slug: string; logo: string; category: string; isVerified: boolean };
 
-/**
- * Monthly brand ranking. The current month is worked out on demand from shoppers' actions (cached
- * for ten minutes); once a month is over it is archived on the 1st, so past leaderboards never move.
- *
- * Trust rules applied before the formula: one shopper's repeat actions on the same piece count once
- * per day, accounts younger than a week and signed-out actions count half, and signed-out actions
- * are capped per piece per day.
- */
+// The current month is computed on demand (cached ten minutes), past months are archived on the 1st.
+// Before scoring: repeat actions by one shopper on a piece count once a day, new accounts and
+// signed-out actions count half, and signed-out actions are capped per piece per day
 @Injectable()
 export class RankingService {
   private readonly logger = new Logger(RankingService.name);
   private readonly live = new TtlCache<Standing[]>(LIVE_STANDINGS_MS, 4);
-  /** The shopper-facing lists change slowly and are read on every Discover visit. */
+  // The shopper-facing lists change slowly and are read on every Discover visit
   private readonly lists = new TtlCache<unknown>(5 * 60_000, 50);
 
   constructor(
@@ -33,9 +28,9 @@ export class RankingService {
     @Optional() private readonly brandMail?: BrandNotifyService,
   ) {}
 
-  // ── Standings ──────────────────────────────────────────────────────────
+  // Standings
 
-  /** The month's standings: live for the current month, archived for past ones (archived on first use if missing). */
+  // Live for the current month, archived for past ones (archived on first use if missing)
   async standings(month = monthKey()): Promise<Standing[]> {
     if (month === monthKey()) return this.live.get(month, () => this.compute(month));
     const archived = await this.prisma.brandRanking.findMany({ where: { month }, orderBy: { rank: 'asc' } });
@@ -44,7 +39,7 @@ export class RankingService {
     return this.archive(month);
   }
 
-  /** Works the month out from the event log. */
+  // Works the month out from the event log
   async compute(month: string): Promise<Standing[]> {
     const { start, end } = monthRange(month);
     const until = new Date(Math.min(end.getTime(), Date.now()));
@@ -88,7 +83,7 @@ export class RankingService {
     return rankAll([...act.entries()].map(([brandId, a]) => ({ brandId, breakdown: scoreOf(a) })));
   }
 
-  /** Writes a finished month's standings. Safe to run twice: the month's rows are replaced together. */
+  // Writes a finished month's standings. Safe to run twice: the month's rows are replaced together
   async archive(month: string): Promise<Standing[]> {
     const standings = await this.compute(month);
     await this.prisma.$transaction([
@@ -102,7 +97,7 @@ export class RankingService {
     return standings;
   }
 
-  /** 00:15 India time on the 1st: the month that just ended becomes final. */
+  // 00:15 India time on the 1st: the month that just ended becomes final
   @Cron('15 0 1 * *', { timeZone: 'Asia/Kolkata' })
   async archiveLastMonth() {
     const month = previousMonth(monthKey());
@@ -116,7 +111,7 @@ export class RankingService {
     }
   }
 
-  /** Tells each ranked brand where it finished (brands can switch this off in Settings). */
+  // Tells each ranked brand where it finished (brands can switch this off in Settings)
   private emailFinalRanks(month: string, rows: Standing[]) {
     const label = new Date(`${month}-01T00:00:00Z`).toLocaleString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
     for (const r of rows) {
@@ -128,7 +123,7 @@ export class RankingService {
     }
   }
 
-  /** The brand's own standing this month, the gap to the next place, and last month for comparison. */
+  // The brand's own standing this month, the gap to the next place, and last month for comparison
   async forBrand(brandId: string) {
     const month = monthKey();
     const [now, before] = await Promise.all([this.standings(month), this.standings(previousMonth(month)).catch(() => [] as Standing[])]);
@@ -146,14 +141,14 @@ export class RankingService {
     };
   }
 
-  // ── Public lists ───────────────────────────────────────────────────────
+  // Public lists
 
   private async cards(ids: string[]): Promise<Map<string, BrandCard>> {
     const rows = await this.prisma.brand.findMany({ where: { id: { in: ids }, isDeleted: false, status: 'ACTIVE' }, select: { id: true, name: true, slug: true, logoUrl: true, category: true, isVerified: true } });
     return new Map(rows.map((b) => [b.id, { id: b.id, name: b.name, slug: b.slug, logo: b.logoUrl ?? '', category: b.category ?? '', isVerified: b.isVerified }]));
   }
 
-  /** Top brands of a month, by score. Sponsored slots are a separate list and never appear here by paying. */
+  // Top brands of a month, by score. Sponsored slots are a separate list and never appear here by paying
   async topBrands(month = monthKey(), limit = 20) {
     return this.lists.get(`brands:${month}:${limit}`, () => this.loadTopBrands(month, limit)) as ReturnType<RankingService['loadTopBrands']>;
   }
@@ -167,7 +162,7 @@ export class RankingService {
     });
   }
 
-  /** Pieces shoppers tried on most in the last `days` days (one per shopper per piece per day). */
+  // Pieces shoppers tried on most in the last `days` days (one per shopper per piece per day)
   async mostDraped(days = 7, limit = 20) {
     return this.lists.get(`draped:${days}:${limit}`, () => this.loadMostDraped(days, limit)) as ReturnType<RankingService['loadMostDraped']>;
   }
@@ -193,10 +188,7 @@ export class RankingService {
       .slice(0, limit);
   }
 
-  /**
-   * Launches of the last 30 days, ranked by what shoppers did with the launched collection since
-   * it went live, plus how many were waiting for it.
-   */
+  // Launches of the last 30 days, ranked by shopper activity since going live, plus waitlist size
   async topLaunches(limit = 10) {
     return this.lists.get(`launches:${limit}`, () => this.loadTopLaunches(limit)) as ReturnType<RankingService['loadTopLaunches']>;
   }

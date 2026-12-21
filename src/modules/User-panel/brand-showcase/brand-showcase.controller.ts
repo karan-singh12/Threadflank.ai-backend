@@ -12,7 +12,7 @@ import { BrandEventsService } from '../../../shared/brand-events/brand-events.se
 import { getClientIp } from '../../../common/utils/client-ip.util';
 import { LaunchService } from '../../Brand-panel/drops/launch.service';
 
-/** What shoppers see of a brand's own panel data: its catalog, its drops, and the runway spotlight. */
+// What shoppers see of a brand: its catalog, drops and the runway spotlight
 @ApiTags('Brands (App) — showcase')
 @ApiBearerAuth()
 @Controller('brands')
@@ -61,7 +61,7 @@ export class BrandShowcaseController {
     const [followers, following] = await Promise.all([this.follows.count(data.brand.id), this.follows.isFollowing(data.brand.id, req.user?.userId)]);
     (data.brand as any).followers = followers;
     (data.brand as any).following = following;
-    // A search term is kept tidy and short: it's shown to the brand only in aggregate.
+    // Kept short and tidy, the brand only sees search terms in aggregate
     const query = typeof searched === 'string' ? searched.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 60) : '';
     this.events.record({ brandId: data.brand.id, type: 'STORE_VIEW', userId: req.user?.userId, actor: req.user?.userId ?? getClientIp(req), ...(query.length >= 2 ? { query } : {}) });
     return { message: 'Store fetched', data };
@@ -132,13 +132,13 @@ export class BrandShowcaseController {
     return { message: 'You left the waitlist', data: await this.showcase.leaveWaitlist(dropId, req.user.userId) };
   }
 
-  /** Plain link target for the Buy button: counts the click, then sends the shopper to the brand's store. */
+  // Buy button link: counts the click, then redirects to the brand's store
   @Get('products/:productId/go')
   @ApiOperation({ summary: "Count a Buy tap and redirect to the brand's store page" })
   async go(@Param('productId') productId: string, @Res() reply: any, @Query('ref') ref?: string) {
     const result = await this.showcase.click(productId, typeof ref === 'string' ? ref.toUpperCase() : undefined);
     if (!result) throw new NotFoundException('Garment not found');
-    // Sent on the raw reply: the global response wrapper would otherwise turn a redirect into JSON.
+    // Raw reply, the global response wrapper would turn a redirect into JSON
     reply.status(302).header('Location', result.buyUrl).send();
   }
 

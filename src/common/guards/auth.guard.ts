@@ -8,11 +8,7 @@ import { JwtStrategy } from '../../modules/User-panel/auth/strategies/jwt.strate
 import { MESSAGES } from '../constants/messages.constant';
 import { AuthenticatedUser } from '../interfaces/jwt-payload.interface';
 
-/**
- * HTTP JWT Authentication Guard.
- * Uses the shared JwtStrategy to verify the Bearer token.
- * Attaches the typed JwtPayload to request.user.
- */
+// Verifies the Bearer token and puts the payload on request.user
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(private readonly jwtStrategy: JwtStrategy) {}
@@ -25,7 +21,7 @@ export class AuthGuard implements CanActivate {
       throw new UnauthorizedException(MESSAGES.auth.tokenMissing);
     }
 
-    // JwtStrategy.verify() throws UnauthorizedException on invalid token
+    // verify() throws UnauthorizedException for a bad token
     const payload = await this.jwtStrategy.verify(token);
     request['user'] = payload as AuthenticatedUser;
     return true;

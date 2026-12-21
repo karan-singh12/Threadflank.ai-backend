@@ -6,7 +6,7 @@ import { BrandNotifyService } from '../notify/brand-notify';
 import { assertPlanRoom } from '../billing/plans';
 
 const DAY = 86_400_000;
-/** How long after opening a creator's link a shopper's try-ons and follows still count for the collab. */
+// How long after opening a creator's link a shopper's try-ons and follows still count for the collab
 export const ATTRIBUTION_DAYS = 7;
 export const COLLAB_KINDS = ['DRAPE_LOOK', 'UNBOXING', 'LAUNCH_PROMO'] as const;
 export type CollabKind = (typeof COLLAB_KINDS)[number];
@@ -14,7 +14,7 @@ const KIND_LABEL: Record<CollabKind, string> = { DRAPE_LOOK: 'a styled look', UN
 const OPEN = ['PENDING', 'ACCEPTED'];
 const MAX_PIECES = 12;
 
-/** 8 characters from an alphabet without look-alikes (no 0/O, 1/I/L). */
+// 8 characters from an alphabet without look-alikes (no 0/O, 1/I/L)
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export function collabCode() {
   return [...randomBytes(8)].map((b) => ALPHABET[b % ALPHABET.length]).join('');
@@ -47,12 +47,8 @@ export interface CollabStats {
   lookViews: number;
 }
 
-/**
- * Creators (blueprint 3.9). Creators are stylists ThreadFlank has verified. A brand finds them by
- * niche, city and engagement, sends a collab request (a styled look, an unboxing or a launch post),
- * and tracks it through the collab's own link: visits, try-ons and follows from signed-in visitors
- * in the week after they opened it, buy clicks carrying the code, and views of the looks delivered.
- */
+// Creators are stylists we verified. Brands find them by niche, city and engagement, send a collab
+// request and track it through the collab's own link: visits, try-ons, follows, buy clicks and views
 @Injectable()
 export class CreatorsService {
   constructor(
@@ -70,7 +66,7 @@ export class CreatorsService {
     void this.notifications?.createMany([userId], input).catch(() => undefined);
   }
 
-  // ── Discovery ──────────────────────────────────────────────────────────
+  // Discovery
 
   async discover(brandId: string, filter: { q?: string; niche?: string; city?: string } = {}) {
     const profiles = await this.prisma.stylistProfile.findMany({ where: { status: 'VERIFIED' }, orderBy: { reviewedAt: 'desc' }, take: 300 });
@@ -107,7 +103,7 @@ export class CreatorsService {
       portfolioUrl: p.portfolioUrl,
       friends: (friendsA.get(p.userId) ?? 0) + (friendsB.get(p.userId) ?? 0),
       looks: lookN.get(p.userId) ?? 0,
-      /** Opens of the looks they shared in the last 90 days. */
+      // Opens of the looks they shared in the last 90 days
       engagement: opens.get(p.userId) ?? 0,
       collabsDone: doneN.get(p.userId) ?? 0,
       myCollab: (latest.get(p.userId) ?? null) as string | null,
@@ -128,7 +124,7 @@ export class CreatorsService {
     return { niches: [...tally.values()].sort((a, b) => b.n - a.n).map((t) => t.name).slice(0, 20), creators };
   }
 
-  // ── Brand side ─────────────────────────────────────────────────────────
+  // Brand side
 
   async request(brandId: string, input: CollabInput) {
     if (!COLLAB_KINDS.includes(input.kind)) throw new BadRequestException('Pick what you want: a styled look, an unboxing or a launch post.');
@@ -200,7 +196,7 @@ export class CreatorsService {
     return { cancelled: true };
   }
 
-  // ── Creator side ───────────────────────────────────────────────────────
+  // Creator side
 
   async mine(userId: string) {
     const rows = await this.prisma.creatorCollab.findMany({
@@ -260,15 +256,15 @@ export class CreatorsService {
     return this.view(updated);
   }
 
-  /** Stylists who aren't verified can't be found by brands, so the creator page explains how to get there. */
+  // Stylists who aren't verified can't be found by brands, so the creator page explains how to get there
   async creatorStatus(userId: string) {
     const p = await this.prisma.stylistProfile.findUnique({ where: { userId }, select: { status: true } });
     return { status: p?.status ?? null };
   }
 
-  // ── Tracking link ──────────────────────────────────────────────────────
+  // Tracking link
 
-  /** /c/:code — counts the visit and says where to send the shopper. */
+  // /c/:code — counts the visit and says where to send the shopper
   async resolve(code: string, userId?: string) {
     const c = code.toUpperCase();
     if (!isCollabCode(c)) throw new NotFoundException('Link not found.');
@@ -279,7 +275,7 @@ export class CreatorsService {
     return { path: `${path}?ref=${c}`, brandSlug: row.brand.slug, ref: c };
   }
 
-  // ── Stats ──────────────────────────────────────────────────────────────
+  // Stats
 
   async stats(row: { id: string; brandId: string; code: string; lookIds: string[] }): Promise<CollabStats> {
     const visits = await this.prisma.creatorVisit.findMany({ where: { collabId: row.id }, select: { userId: true, createdAt: true }, orderBy: { createdAt: 'asc' }, take: 5000 });
@@ -318,7 +314,7 @@ export class CreatorsService {
       fee: r.fee,
       status: r.status as 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'DONE' | 'CANCELLED',
       code: r.code,
-      /** Path on the shopper app; the panels prefix their own origin. */
+      // Path on the shopper app; the panels prefix their own origin
       linkPath: `/c/${r.code}`,
       deliverableUrl: r.deliverableUrl,
       lookIds: r.lookIds,
@@ -329,7 +325,7 @@ export class CreatorsService {
     };
   }
 
-  /** Guard for routes that only verified creators use. */
+  // Guard for routes that only verified creators use
   async assertCreator(userId: string) {
     const p = await this.prisma.stylistProfile.findUnique({ where: { userId }, select: { status: true } });
     if (p?.status !== 'VERIFIED') throw new ForbiddenException('Only verified stylists can take collabs.');

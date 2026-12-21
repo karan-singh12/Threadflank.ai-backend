@@ -6,12 +6,8 @@ import { ClientFactory } from '../src/sdk/core/client-factory';
 import { VectorStoreClient } from '../src/sdk/rag/store/vector-store.client';
 import { EmbedPipeline } from '../src/sdk/rag/ingestion/embed-pipeline';
 
-/**
- * Backfills the RAG index (Pinecone, namespace "cms") with every published CMS
- * block. Publishing a block ingests it automatically; run this after first
- * setting PINECONE_API_KEY, or to rebuild the index. Safe to re-run: each
- * block's old chunks are replaced.
- */
+// Rebuilds the RAG index (Pinecone, namespace "cms") from every published CMS block.
+// Publishing a block already ingests it, so this is for a first setup or a full rebuild
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
 

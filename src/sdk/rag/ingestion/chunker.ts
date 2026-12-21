@@ -1,5 +1,4 @@
-/** Naive fixed-size character chunker with overlap — sufficient for short CMS/brand text
- * blocks; swap for a token-aware splitter if longer documents are ingested later. */
+// Fixed-size character chunks with overlap, fine for the short CMS and brand text we ingest
 export function chunkText(text: string, chunkSize = 1000, overlap = 150): string[] {
   const clean = text.trim();
   if (clean.length <= chunkSize) return [clean];

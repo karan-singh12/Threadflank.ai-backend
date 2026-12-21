@@ -4,19 +4,13 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { candidatesFromBrand, type CatalogCandidate, type SkippedItem } from '../src/modules/Brand-panel/catalog/post-catalog';
 
-/**
- * Moves everything the old posts held into the catalog (BrandProduct), so a catalog item IS the post:
- * its name and photos, caption (description), status and dates, shares, likes and comments.
- *
- *   npm run backfill:catalog            # dry run: prints what would change, writes nothing
- *   npm run backfill:catalog -- --apply # does it
- *
- * Safe to run again:
- *  - a piece is identified by (brand, sku); a new one is created, an existing one is only FILLED: fields that
- *    are still empty get the post's value, anything the brand already set or edited is left alone;
- *  - likes are added only if missing; comments are copied only when the piece has none yet.
- * The rules for turning a post into pieces live in src/modules/Brand-panel/catalog/post-catalog.ts.
- */
+// Moves what the old posts held into the catalog (BrandProduct): name, photos, caption, status,
+// dates, shares, likes and comments. Rules for turning a post into pieces live in post-catalog.ts
+//
+//   npm run backfill:catalog            dry run, writes nothing
+//   npm run backfill:catalog -- --apply
+//
+// Safe to re-run: pieces are matched by (brand, sku) and only empty fields are filled
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter: new PrismaPg(pool) });
 const APPLY = process.argv.includes('--apply');
@@ -52,7 +46,7 @@ async function main() {
   const fresh = candidates.filter((c) => !existing.has(`${c.brandId}|${c.sku}`));
   const known = candidates.filter((c) => existing.has(`${c.brandId}|${c.sku}`));
 
-  // Likes and comments belong to the post's first piece.
+  // Likes and comments belong to the post's first piece
   const firstPieces = candidates.filter((c) => c.firstOfPost);
   const postIds = firstPieces.map((c) => c.postId);
   const [likes, comments] = await Promise.all([
@@ -109,7 +103,7 @@ async function main() {
       if (c.firstOfPost) productIdByPost.set(c.postId, made.id);
       continue;
     }
-    // Existing piece: fill only what is still empty.
+    // Existing piece, fill only what is still empty
     const data: Record<string, unknown> = {};
     if (!row.sourcePostId && c.firstOfPost) data.sourcePostId = c.postId;
     if (!row.description && c.description) data.description = c.description;

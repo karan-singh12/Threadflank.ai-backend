@@ -1,10 +1,7 @@
 const CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const SHAPE = /^(0[1-9]|[1-2][0-9]|3[0-9])[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
-/**
- * Checks a GSTIN's shape (state code, PAN, entity, "Z") and its check character. This proves the
- * number is well formed, not that the GST portal has it: nothing here calls the portal.
- */
+// Checks the GSTIN format and check character. Proves it's well formed, not that it's registered
 export function isValidGstin(value: string): boolean {
   const g = value.trim().toUpperCase();
   if (!SHAPE.test(g)) return false;

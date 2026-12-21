@@ -4,16 +4,12 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import * as bcrypt from 'bcryptjs';
 
-// Mirrors src/prisma/prisma.service.ts — Prisma 7 with @prisma/adapter-pg
-// requires the driver adapter to be passed explicitly.
+// Prisma 7 needs the driver adapter passed explicitly
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const adapter = new PrismaPg(pool);
 const prisma = new PrismaClient({ adapter });
 
-/**
- * Idempotent: creates exactly one SUPER_ADMIN AdminUser if none exists yet
- * for the given email. Does not touch the User table or any end-user data.
- */
+// Creates one SUPER_ADMIN if none exists for this email. Never touches end-user data
 async function main() {
   const email = (process.env.ADMIN_SEED_EMAIL || 'superadmin@threadflank.com').toLowerCase();
   const password = process.env.ADMIN_SEED_PASSWORD || 'ChangeMe123!';
@@ -39,10 +35,10 @@ async function main() {
     }
   }
 
-  // ─── Seed Default Legal CMS Content Blocks ──────────────────────────────────
+  // Default legal CMS blocks
   await seedCmsBlocks();
 
-  // ─── Seed Default Email Templates ───────────────────────────────────────────
+  // Default email templates
   await seedEmailTemplates();
 }
 

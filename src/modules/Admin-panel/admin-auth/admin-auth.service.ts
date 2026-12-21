@@ -98,7 +98,7 @@ export class AdminAuthService {
       throw new UnauthorizedException(MESSAGES.adminAuth.refreshInvalid);
     }
 
-    // Rotate: revoke the used refresh token, issue a fresh pair.
+    // Rotate: revoke the used refresh token and issue a new pair
     await this.prisma.adminRefreshToken.update({
       where: { id: stored.id },
       data: { revokedAt: new Date() },
@@ -118,8 +118,8 @@ export class AdminAuthService {
   async forgotPassword(dto: ForgotPasswordDto) {
     const admin = await this.prisma.adminUser.findUnique({ where: { email: dto.email.toLowerCase() } });
 
-    // Always resolve the same way regardless of whether the admin exists,
-    // so this endpoint can't be used to enumerate admin emails.
+    // Same response whether or not the admin exists,
+    // so this can't be used to find admin emails
     if (!admin || !admin.isActive) {
       return;
     }
@@ -142,9 +142,8 @@ export class AdminAuthService {
         html: `<p>Hi ${admin.name},</p><p>Click the link below to reset your admin password. This link expires in ${APP_CONSTANTS.adminAuth.passwordResetExpiryMin} minutes.</p><p><a href="${resetUrl}">${resetUrl}</a></p>`,
       });
     } catch (error) {
-      // Mail delivery failure shouldn't leak whether the account exists, but
-      // is logged — including the URL, so local/dev testing works without a
-      // configured mail provider.
+      // A mail failure must not reveal whether the account exists. The URL is logged
+      // so local testing works without a mail provider
       this.logger.warn('AdminAuthService', `Password reset email not sent (mailer not configured?) — dev link: ${resetUrl}`);
       this.logger.error('AdminAuthService', 'Failed to send password reset email', error);
     }
@@ -172,7 +171,7 @@ export class AdminAuthService {
     await this.prisma.$transaction([
       this.prisma.adminUser.update({ where: { id: reset.adminUserId }, data: { password: hashedPassword } }),
       this.prisma.adminPasswordReset.update({ where: { id: reset.id }, data: { usedAt: new Date() } }),
-      // Revoke every existing session on password reset.
+      // A password reset ends every existing session
       this.prisma.adminRefreshToken.updateMany({
         where: { adminUserId: reset.adminUserId, revokedAt: null },
         data: { revokedAt: new Date() },

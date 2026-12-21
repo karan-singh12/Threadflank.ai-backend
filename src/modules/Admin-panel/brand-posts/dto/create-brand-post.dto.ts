@@ -1,4 +1,4 @@
-import { ArrayMinSize, IsArray, IsDateString, IsObject, IsOptional, IsString } from 'class-validator';
+import { ArrayMinSize, IsArray, IsDateString, IsOptional, IsString } from 'class-validator';
 
 export class TaggedProductDto {
   name: string;

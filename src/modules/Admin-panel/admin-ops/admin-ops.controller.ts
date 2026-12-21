@@ -23,7 +23,7 @@ export class AdminOpsController {
     private readonly legacyAdmin: AdminService,
   ) {}
 
-  // ─── Audit log ─────────────────────────────────────────────────────────────
+  // Audit log
 
   @Get('audit-logs')
   async auditLogs(@Query() query: { page?: string; limit?: string; action?: string; entityType?: string; adminUserId?: string; from?: string; to?: string }) {
@@ -36,7 +36,7 @@ export class AdminOpsController {
     return { data: await this.ops.auditFacets() };
   }
 
-  // ─── Reports (previously only on the legacy /admin routes) ─────────────────
+  // Reports
 
   @Get('reports/users')
   async userReport() {
@@ -65,7 +65,7 @@ export class AdminOpsController {
     return { message: 'Suspicious traffic fetched', data: res.logs, meta: res.meta };
   }
 
-  // ─── Community moderation ──────────────────────────────────────────────────
+  // Community moderation
 
   @Get('community/overview')
   async overview() {

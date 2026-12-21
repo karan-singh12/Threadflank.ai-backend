@@ -4,11 +4,8 @@ import { AdminJwtPayload } from '../../../../common/interfaces/admin-jwt-payload
 import { MESSAGES } from '../../../../common/constants/messages.constant';
 import { APP_CONSTANTS } from '../../../../common/constants/app.constant';
 
-/**
- * Verifies/signs Admin JWTs. Deliberately separate from the end-user
- * JwtStrategy: different secrets for access and refresh tokens, so an admin
- * token can never be produced from — or mistaken for — a user token.
- */
+// Separate secrets for admin access and refresh tokens, so an admin token can never
+// be made from, or mistaken for, a user token
 @Injectable()
 export class AdminJwtStrategy {
   private readonly accessSecret: string;

@@ -10,13 +10,13 @@ export const MAX_POLL_OPTIONS = 4;
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const handle = (u: { username: string | null } | null | undefined) => u?.username || 'Shopper';
 
-/** The milestone a follower count last passed, and the next one to aim for. */
+// The milestone a follower count last passed, and the next one to aim for
 export function milestones(count: number) {
   const reached = MILESTONES.filter((m) => count >= m);
   return { last: reached.at(-1) ?? null, next: MILESTONES.find((m) => count < m) ?? null };
 }
 
-/** Poll results as shares, and which option the viewer picked. */
+// Poll results as shares, and which option the viewer picked
 export function pollResults(options: string[], votes: { option: number; userId: string }[], viewerId?: string) {
   const counts = options.map((_, i) => votes.filter((v) => v.option === i).length);
   const total = counts.reduce((a, b) => a + b, 0);
@@ -27,11 +27,8 @@ export function pollResults(options: string[], votes: { option: number; userId: 
   };
 }
 
-/**
- * Blueprint 3.8, both sides of it: followers and milestones, updates and polls, the brand inbox,
- * reviews and Q&A with brand replies, and shoppers' looks. Brands only ever see what shoppers chose
- * to send them (a question, a review, a submitted look) and never anyone's wardrobe or photos.
- */
+// Followers, updates, polls, the brand inbox, reviews, Q&A and shopper looks. Brands only see
+// what shoppers chose to send them, never anyone's wardrobe or photos
 @Injectable()
 export class CommunityService {
   constructor(
@@ -50,9 +47,9 @@ export class CommunityService {
     return b;
   }
 
-  // ── Followers ──────────────────────────────────────────────────────────
+  // Followers
 
-  /** Count, weekly growth over 12 weeks, and milestones. Followers are counted, never listed. */
+  // Count, weekly growth over 12 weeks, and milestones. Followers are counted, never listed
   async followers(brandId: string) {
     const since = new Date(Date.now() - 12 * 7 * DAY);
     const [count, recent] = await Promise.all([this.prisma.brandFollow.count({ where: { brandId } }), this.prisma.brandFollow.findMany({ where: { brandId, createdAt: { gte: since } }, select: { createdAt: true } })]);
@@ -63,7 +60,7 @@ export class CommunityService {
     return { count, gainedLast30: recent.filter((r) => r.createdAt.getTime() > Date.now() - 30 * DAY).length, weeks, ...milestones(count) };
   }
 
-  // ── Updates & polls ────────────────────────────────────────────────────
+  // Updates & polls
 
   async createUpdate(brandId: string, input: { body: string; media?: string[]; productIds?: string[]; pollOptions?: string[]; pollDays?: number }) {
     const body = text(input.body, 1000);
@@ -116,7 +113,7 @@ export class CommunityService {
     return this.listUpdates(b.id, viewerId, 10);
   }
 
-  /** Updates from every brand the shopper follows, newest first. */
+  // Updates from every brand the shopper follows, newest first
   async followingFeed(userId: string) {
     const follows = await this.prisma.brandFollow.findMany({ where: { userId, brand: { isDeleted: false, status: 'ACTIVE' } }, select: { brandId: true } });
     if (follows.length === 0) return [];
@@ -139,9 +136,9 @@ export class CommunityService {
     return pollResults(u.pollOptions, votes, userId);
   }
 
-  // ── Inbox ──────────────────────────────────────────────────────────────
+  // Inbox
 
-  /** A shopper asks a brand something. It joins their open conversation with the brand, or starts one. */
+  // A shopper asks a brand something. It joins their open conversation with the brand, or starts one
   async ask(userId: string, slug: string, input: { body: string; productId?: string }) {
     const b = await this.liveBrand(slug);
     const body = text(input.body, 2000);
@@ -237,12 +234,9 @@ export class CommunityService {
     return { deleted: true };
   }
 
-  // ── Reviews & Q&A ──────────────────────────────────────────────────────
+  // Reviews & Q&A
 
-  /**
-   * A shopper reviews a piece. Only shoppers who tried it on or saved it can, so reviews come from
-   * people who actually looked at it closely. Reviewing again updates the review.
-   */
+  // Only shoppers who tried the piece on or saved it can review it. Reviewing again updates it
   async review(userId: string, productId: string, input: { rating: number; body?: string }) {
     const p = await this.prisma.brandProduct.findFirst({ where: { id: productId, status: 'PUBLISHED', brand: { isDeleted: false, status: 'ACTIVE' } }, select: { id: true, brandId: true } });
     if (!p) throw new NotFoundException('Piece not found.');
@@ -290,7 +284,7 @@ export class CommunityService {
     return { id: reviewId, brandReply: clean };
   }
 
-  /** Shoppers' questions and comments on the brand's pieces, newest first. */
+  // Shoppers' questions and comments on the brand's pieces, newest first
   async questions(brandId: string, filter: 'all' | 'unanswered' = 'unanswered') {
     const rows = await this.prisma.brandProductComment.findMany({ where: { product: { brandId }, ...(filter === 'unanswered' ? { brandReply: null } : {}) }, orderBy: { createdAt: 'desc' }, take: 100, include: { product: { select: { title: true, images: true } } } });
     const users = await this.prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.userId))] } }, select: { id: true, username: true } });
@@ -307,9 +301,9 @@ export class CommunityService {
     return { id: commentId, brandReply: clean };
   }
 
-  // ── Shoppers' looks (UGC) ──────────────────────────────────────────────
+  // Shoppers' looks (UGC)
 
-  /** A shopper sends one of their own saved looks to a brand. Nothing is public until the brand approves. */
+  // A shopper sends one of their own saved looks to a brand. Nothing is public until the brand approves
   async submitLook(userId: string, slug: string, input: { lookId: string; caption?: string; showName?: boolean }) {
     const b = await this.liveBrand(slug);
     const look = await this.prisma.look.findFirst({ where: { id: input.lookId, userId }, select: { id: true, image: true } });
@@ -334,7 +328,7 @@ export class CommunityService {
     return { id, status: decision };
   }
 
-  /** Approved looks for the store page. A shopper who chose not to be named shows as "A shopper". */
+  // Approved looks for the store page. A shopper who chose not to be named shows as "A shopper"
   async publicLooks(slug: string) {
     const b = await this.liveBrand(slug);
     const rows = await this.prisma.brandUgc.findMany({ where: { brandId: b.id, status: 'APPROVED' }, orderBy: { decidedAt: 'desc' }, take: 24, include: { user: { select: { username: true } } } });

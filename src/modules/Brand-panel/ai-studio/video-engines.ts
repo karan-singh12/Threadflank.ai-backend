@@ -1,22 +1,15 @@
 import { Logger } from '@nestjs/common';
 
-/**
- * Image-to-video engines for the brand AI Studio. A render takes minutes, so an engine starts a job
- * and is asked later how it is going. Two engines:
- *
- * - Veo, through the Gemini API (`predictLongRunning`, then poll the operation). Needs a Gemini key
- *   whose Google project has Veo access (paid billing). The model is BRAND_VIDEO_VEO_MODEL, or the
- *   best Veo model the key lists.
- * - Replicate image-to-video (default `wan-video/wan-2.2-i2v-fast`, or BRAND_VIDEO_REPLICATE_MODEL).
- *   Needs REPLICATE_API_TOKEN.
- *
- * BRAND_VIDEO_ENGINE ("veo" | "replicate") forces one; otherwise the first one with access is used.
- */
+// Image-to-video engines. Renders take minutes, so an engine starts a job and is polled later.
+//   Veo        through the Gemini API, needs a key with Veo access (paid billing).
+//              BRAND_VIDEO_VEO_MODEL, or the best Veo model the key lists
+//   Replicate  wan-video/wan-2.2-i2v-fast or BRAND_VIDEO_REPLICATE_MODEL, needs REPLICATE_API_TOKEN
+// BRAND_VIDEO_ENGINE ("veo" | "replicate") forces one, otherwise the first with access is used
 
 export type VideoInput = {
-  /** The garment photo, as raw bytes. */
+  // The garment photo, as raw bytes
   image: { bytes: Buffer; mimeType: string };
-  /** The same photo as a URL or data URI, for engines that fetch it themselves. */
+  // The same photo as a URL or data URI, for engines that fetch it themselves
   imageUrl: string;
   prompt: string;
   negativePrompt: string;
@@ -28,9 +21,9 @@ export type VideoCheck = { state: 'running' } | { state: 'done'; video: Buffer; 
 
 export interface VideoEngine {
   readonly id: 'veo' | 'replicate';
-  /** The model this engine will use, or null when it has no access. */
+  // The model this engine will use, or null when it has no access
   model(): Promise<string | null>;
-  /** Shapes the engine can render; an empty list means it follows the photo's own shape. */
+  // Shapes the engine can render; an empty list means it follows the photo's own shape
   readonly aspectRatios: string[];
   readonly durationSec: number;
   start(input: VideoInput): Promise<{ operation: string; model: string }>;
@@ -39,7 +32,7 @@ export interface VideoEngine {
 
 const logger = new Logger('BrandVideoEngines');
 
-/** Reads an error message from a Google or Replicate JSON error body. */
+// Reads an error message from a Google or Replicate JSON error body
 async function errorText(res: Response) {
   const body = (await res.json().catch(() => null)) as { error?: { message?: string } | string; detail?: string } | null;
   const msg = typeof body?.error === 'string' ? body.error : body?.error?.message ?? body?.detail;
@@ -52,7 +45,7 @@ async function download(url: string, headers: Record<string, string> = {}) {
   return { video: Buffer.from(await res.arrayBuffer()), mimeType: res.headers.get('content-type')?.split(';')[0] || 'video/mp4' };
 }
 
-// ── Veo (Gemini API) ──────────────────────────────────────────────────────
+// Veo (Gemini API)
 
 export class VeoEngine implements VideoEngine {
   readonly id = 'veo' as const;
@@ -69,7 +62,7 @@ export class VeoEngine implements VideoEngine {
     return /\/v1(beta)?$/.test(base) ? base : `${base}/v1beta`;
   }
 
-  /** BRAND_VIDEO_VEO_MODEL, else the best Veo model this key can run (checked every 10 minutes). */
+  // BRAND_VIDEO_VEO_MODEL, else the best Veo model this key can run (checked every 10 minutes)
   async model(): Promise<string | null> {
     if (!this.key) return null;
     const forced = process.env.BRAND_VIDEO_VEO_MODEL?.trim();
@@ -143,7 +136,7 @@ export class VeoEngine implements VideoEngine {
   }
 }
 
-// ── Replicate ─────────────────────────────────────────────────────────────
+// Replicate
 
 export class ReplicateEngine implements VideoEngine {
   readonly id = 'replicate' as const;
@@ -192,7 +185,7 @@ export class ReplicateEngine implements VideoEngine {
 
 export const VIDEO_ENGINES: VideoEngine[] = [new VeoEngine(), new ReplicateEngine()];
 
-/** BRAND_VIDEO_ENGINE when set, otherwise the first engine with access. Null when none has. */
+// BRAND_VIDEO_ENGINE when set, otherwise the first engine with access. Null when none has
 export async function pickVideoEngine(engines = VIDEO_ENGINES): Promise<{ engine: VideoEngine; model: string } | null> {
   const forced = process.env.BRAND_VIDEO_ENGINE?.trim().toLowerCase();
   for (const engine of forced ? engines.filter((e) => e.id === forced) : engines) {

@@ -5,7 +5,7 @@ import { CreditsService } from "./credits.service";
 import { PaymentsService } from "./payments.service";
 import { CreateOrderDto, VerifyPaymentDto } from "./dto/billing.dto";
 
-/** Credits and checkout for app users, plus the Razorpay webhook. */
+// Credits and checkout for app users, plus the Razorpay webhook
 @Controller("billing")
 export class PaymentsController {
   constructor(
@@ -13,7 +13,7 @@ export class PaymentsController {
     private readonly credits: CreditsService,
   ) {}
 
-  /** Pricing page: free credits and the packs on sale. */
+  // Pricing page: free credits and packs on sale
   @Get("packs")
   async packs() {
     return { message: "Credit packs fetched", data: await this.payments.catalogue() };
@@ -45,10 +45,8 @@ export class PaymentsController {
     return { message: "Payment verified", data: await this.payments.verifyCheckout(req.user.userId, dto) };
   }
 
-  /**
-   * Razorpay webhook (payment.captured, order.paid, payment.failed). The signature is checked
-   * against the raw body, which main.ts keeps for this path.
-   */
+  // payment.captured, order.paid and payment.failed. The signature is checked against
+  // the raw body, which main.ts keeps for this route
   @Post("razorpay/webhook")
   @SkipThrottle()
   @HttpCode(200)

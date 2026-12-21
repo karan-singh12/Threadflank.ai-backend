@@ -12,15 +12,15 @@ import { AppLogger } from '../../shared/logger/logger.service';
 
 const MAX_TOOL_ROUNDS = 4;
 const STYLE_TOP_K = 4;
-// Measured on the style index: the right rule scores ~0.72, loosely related ones
-// ~0.58–0.64. Keep matches above a floor AND close to the best one.
+// Measured on the style index: the right rule scores ~0.72, loosely related ones ~0.58-0.64.
+// Keep matches above a floor and close to the best one
 const STYLE_MIN_SCORE = 0.6;
 const STYLE_MAX_GAP = 0.08;
 
 export interface OccasionPlanResult {
   raw: string;
   outfits: unknown;
-  /** Titles of the style-guide rules retrieved (RAG) and given to the agent. */
+  // Titles of the style-guide rules given to the agent
   styleGuide: string[];
 }
 
@@ -29,14 +29,9 @@ interface StyleNote {
   text: string;
 }
 
-/**
- * Tool-calling agent example: reasons over the user's own wardrobe/looks
- * (via read-only tools) to answer the Occasion Planner brief (PRD §4.4).
- * Runs on the "agentic-reasoning" task type — the router selects Claude by
- * default for this task, with automatic fallback per ROUTER_CONFIG.
- * Before reasoning, it retrieves matching occasion / dress-code rules from the
- * style-guide RAG index so picks follow real etiquette, not model guesswork.
- */
+// Answers the Occasion Planner brief by reasoning over the user's own wardrobe and looks
+// through read-only tools. Matching dress-code rules come from the style-guide RAG index first,
+// so picks follow real etiquette instead of model guesswork
 @Injectable()
 export class OccasionPlannerAgent {
   constructor(
@@ -103,8 +98,7 @@ export class OccasionPlannerAgent {
     };
   }
 
-  /** Best-effort RAG lookup: if Pinecone/embeddings are unavailable the planner
-   * still runs, just without the style-guide grounding. */
+  // Best effort, without Pinecone the planner still runs, just without the style guide
   private async retrieveStyleNotes(input: OccasionPromptInput): Promise<StyleNote[]> {
     const query = [input.eventType, input.dressCode, input.location, input.notes].filter(Boolean).join('. ');
     try {

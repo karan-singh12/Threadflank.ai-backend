@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 
-/** Pieces with at most this many left count as "low stock" (catalog filters, shopper badges, alerts). */
+// Pieces with at most this many left count as "low stock" (catalog filters, shopper badges, alerts)
 export const LOW_STOCK_AT = 3;
 
 export const MAX_VARIANTS = 100;
@@ -27,10 +27,7 @@ export interface CleanVariant {
 
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max) : '');
 
-/**
- * Checks a brand's variant table and puts it in a form the database can take. Every problem is
- * reported in words a brand understands, with the row it is on, rather than as a validation dump.
- */
+// Validates the variant table, reporting problems with the row number in plain words
 export function normaliseVariants(input: VariantInput[]): CleanVariant[] {
   if (!Array.isArray(input)) throw new BadRequestException('Send the variants as a list.');
   if (input.length > MAX_VARIANTS) throw new BadRequestException(`A piece can have up to ${MAX_VARIANTS} sizes and colours.`);
@@ -64,7 +61,7 @@ export function normaliseVariants(input: VariantInput[]): CleanVariant[] {
   });
 }
 
-/** What a piece shows when it has variants: total stock, and its sizes and colours in the brand's order. */
+// What a piece shows when it has variants: total stock, and its sizes and colours in the brand's order
 export function rollUp(variants: Pick<CleanVariant, 'size' | 'color' | 'stock'>[]) {
   const sizes: string[] = [];
   const colors: string[] = [];
@@ -84,11 +81,11 @@ export function stockState(stock: number): StockState {
   return stock <= LOW_STOCK_AT ? 'low' : 'in';
 }
 
-// ── Size chart ───────────────────────────────────────────────────────────
+// Size chart
 
 export interface SizeChart {
   unit: 'in' | 'cm';
-  /** The first column is the size; the rest are measurements, e.g. Bust, Waist, Length. */
+  // The first column is the size; the rest are measurements, e.g. Bust, Waist, Length
   columns: string[];
   rows: string[][];
 }
@@ -97,10 +94,7 @@ const MAX_COLUMNS = 8;
 const MAX_ROWS = 20;
 const CELL = 24;
 
-/**
- * Validates a size chart. Null clears it. Empty measurement cells are allowed (a brand may not
- * know every number) but every row must have a size, and rows must match the header.
- */
+// Null clears it. Empty cells are fine, but every row needs a size and must match the header
 export function normaliseSizeChart(input: unknown): SizeChart | null {
   if (input === null) return null;
   if (!input || typeof input !== 'object') throw new BadRequestException('The size chart is not in the expected shape.');

@@ -3,8 +3,7 @@ import { ApiTags, ApiOperation, ApiQuery } from '@nestjs/swagger';
 import { CmsService } from '../../Admin-panel/cms/cms.service';
 import { MESSAGES } from '../../../common/constants/messages.constant';
 
-/** Unauthenticated: landing content, legal pages, banners, and FAQs must be
- * readable before login. */
+// No login needed: landing content, legal pages, banners and FAQs are read before sign-in
 @ApiTags('CMS (Public)')
 @Controller('cms')
 export class CmsPublicController {

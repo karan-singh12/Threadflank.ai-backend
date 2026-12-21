@@ -1,10 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 
-/**
- * Store Builder data: the sections a brand arranges on its store page, in order. Stored as JSON on
- * Brand (storeDraft while editing, storeLayout once published) and resolved into real pieces,
- * drops and videos only when a page is served, so a section never shows a stale snapshot.
- */
+// Store page sections in order, stored as JSON (storeDraft while editing, storeLayout once
+// published) and resolved only when served, so a section never shows stale data
 
 export const SECTION_TYPES = ['pinned', 'featured', 'new_arrivals', 'bestsellers', 'collection', 'occasion', 'category', 'launches', 'videos'] as const;
 export type SectionType = (typeof SECTION_TYPES)[number];
@@ -12,28 +9,28 @@ export type SectionType = (typeof SECTION_TYPES)[number];
 export interface StoreSection {
   id: string;
   type: SectionType;
-  /** Shown above the section. Empty uses the default title for the type. */
+  // Shown above the section. Empty uses the default title for the type
   title?: string;
-  /** For type "collection": the brand's collection name. */
+  // For type "collection": the brand's collection name
   collection?: string;
-  /** For type "occasion": e.g. "Mehendi". */
+  // For type "occasion": e.g. "Mehendi"
   occasion?: string;
-  /** For type "category": e.g. "Lehenga". */
+  // For type "category": e.g. "Lehenga"
   category?: string;
-  /** For type "videos": which reels or clips, in order. Empty shows the newest. */
+  // For type "videos": which reels or clips, in order. Empty shows the newest
   videoIds?: string[];
-  /** How many pieces to show (4 to 24). */
+  // How many pieces to show (4 to 24)
   limit?: number;
-  /** Kept in the layout but not shown. */
+  // Kept in the layout but not shown
   hidden?: boolean;
 }
 
 export interface StoreLayout {
   version: 1;
   sections: StoreSection[];
-  /** Pieces pinned to the top of the store, in order. */
+  // Pieces pinned to the top of the store, in order
   pinned: string[];
-  /** A looping video at the top of the store instead of the banner photo. */
+  // A looping video at the top of the store instead of the banner photo
   coverVideo?: string;
 }
 
@@ -54,7 +51,7 @@ export const DEFAULT_TITLES: Record<SectionType, string> = {
   videos: 'Launch videos',
 };
 
-/** What a brand starts from: close to the page shoppers already see, so nothing jumps on first publish. */
+// What a brand starts from: close to the page shoppers already see, so nothing jumps on first publish
 export function defaultLayout(): StoreLayout {
   return {
     version: 1,
@@ -71,10 +68,7 @@ export function defaultLayout(): StoreLayout {
 const short = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ').slice(0, max) : '');
 const isMediaUrl = (v: string) => /^https:\/\/\S+$/i.test(v) || /^\/[\w\-./]+$/.test(v);
 
-/**
- * Checks a layout and returns a clean copy. Problems are reported per section in plain words, and
- * fields that don't belong to a section's type are dropped rather than kept around unused.
- */
+// Returns a clean copy. Problems are reported per section, unknown fields are dropped
 export function normaliseLayout(input: unknown): StoreLayout {
   if (!input || typeof input !== 'object') throw new BadRequestException('The store layout is not in the expected shape.');
   const raw = input as Partial<StoreLayout>;
@@ -129,7 +123,7 @@ export function normaliseLayout(input: unknown): StoreLayout {
   return layout;
 }
 
-/** Reads a stored layout leniently: a layout saved by an older version is cleaned, never thrown on. */
+// Reads a stored layout leniently: a layout saved by an older version is cleaned, never thrown on
 export function readLayout(stored: unknown): StoreLayout | null {
   if (!stored) return null;
   try {
@@ -139,16 +133,16 @@ export function readLayout(stored: unknown): StoreLayout | null {
   }
 }
 
-// ── Custom URL ───────────────────────────────────────────────────────────
+// Custom URL
 
-/** Paths the apps use for their own pages, so a brand can't take them as its store URL. */
+// Paths the apps use for their own pages, so a brand can't take them as its store URL
 export const RESERVED_SLUGS = new Set([
   'about', 'account', 'admin', 'api', 'app', 'auth', 'billing', 'blog', 'brand', 'brands', 'campaign', 'campaigns', 'careers', 'contact', 'creators',
   'dashboard', 'discover', 'drape', 'events', 'explore', 'help', 'home', 'launch', 'launches', 'login', 'logout', 'messages', 'new', 'pricing',
   'privacy', 'profile', 'saved', 'search', 'settings', 'shop', 'signup', 'store', 'stylist', 'support', 'terms', 'threadflank', 'trending', 'wardrobe', 'www',
 ]);
 
-/** Turns what a brand typed into a URL-safe slug: lower case, hyphens between words. */
+// Turns what a brand typed into a URL-safe slug: lower case, hyphens between words
 export function toSlug(v: string): string {
   return v
     .toLowerCase()
@@ -161,7 +155,7 @@ export function toSlug(v: string): string {
     .replace(/-+$/, '');
 }
 
-/** Null when the slug is fine, otherwise what is wrong with it. */
+// Null when the slug is fine, otherwise what is wrong with it
 export function slugProblem(slug: string): string | null {
   if (slug.length < 3) return 'Use at least 3 letters or numbers.';
   if (slug.length > 40) return 'Keep it to 40 characters.';

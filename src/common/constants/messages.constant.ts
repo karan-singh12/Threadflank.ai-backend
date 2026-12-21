@@ -1,6 +1,5 @@
-// Centralized API response messages
 export const MESSAGES = {
-  // Authentication
+  // Auth
   auth: {
     loginSuccess:        'Login successful',
     signupSuccess:       'Account created successfully',
@@ -20,7 +19,7 @@ export const MESSAGES = {
     verificationResent:  'If this account still needs verifying, a new link has been sent',
   },
 
-  // ─── User / Profile ───────────────────────────────────────────────────────
+  // User profile
   user: {
     profileFetched:       'User profile fetched successfully',
     publicProfileFetched: 'Public profile fetched successfully',
@@ -31,7 +30,7 @@ export const MESSAGES = {
     cannotAddSelf:        'You cannot add yourself as a friend',
   },
 
-  // ─── Friendship ───────────────────────────────────────────────────────────
+  // Friendship
   friendship: {
     requestSent:         'Friend request sent successfully',
     autoAccepted:        'Friend request automatically accepted',
@@ -48,7 +47,7 @@ export const MESSAGES = {
     responded:           (status: string) => `Friend request ${status.toLowerCase()} successfully`,
   },
 
-  // ─── Chat / Conversations / Groups ───────────────────────────────────────
+  // Chat and groups
   chat: {
     conversationCreated:   'Conversation created successfully',
     conversationsFetched:  'Conversations fetched successfully',
@@ -78,7 +77,7 @@ export const MESSAGES = {
     notFound:              (type: string) => `${type} not found`,
   },
 
-  // ─── File Uploads ─────────────────────────────────────────────────────────
+  // Uploads
   uploads: {
     success:     'File uploaded successfully',
     noFile:      'No file uploaded',
@@ -86,14 +85,14 @@ export const MESSAGES = {
     tooLarge:    'File size exceeds the allowed limit',
   },
 
-  // ─── Calls ────────────────────────────────────────────────────────────────
+  // Calls
   calls: {
     logCreated:     'Call log created successfully',
     historyFetched: 'Call history fetched successfully',
     historyCleared: 'Call history cleared successfully',
   },
 
-  // ─── Posts / Social Feed ──────────────────────────────────────────────────
+  // Posts
   posts: {
     created:      'Post created successfully',
     feedFetched:  'Feed fetched successfully',
@@ -104,7 +103,7 @@ export const MESSAGES = {
     notFound:     'Post not found',
   },
 
-  // ─── Admin ────────────────────────────────────────────────────────────────
+  // Admin
   admin: {
     statsFetched:         'Dashboard statistics fetched successfully',
     usersFetched:         'Users list fetched successfully',
@@ -120,7 +119,7 @@ export const MESSAGES = {
     unauthorized:         'Admin access required',
   },
 
-  // ─── Admin Auth (separate staff/admin identity) ──────────────────────────
+  // Admin auth, a separate staff identity
   adminAuth: {
     loginSuccess:        'Login successful',
     logoutSuccess:       'Logged out successfully',
@@ -140,7 +139,7 @@ export const MESSAGES = {
     forbidden:            (roles: string[]) => `Access denied. Required admin roles: ${roles.join(', ')}`,
   },
 
-  // ─── Brands ────────────────────────────────────────────────────────────────
+  // Brands
   brands: {
     created:      'Brand created successfully',
     updated:      'Brand updated successfully',
@@ -154,7 +153,7 @@ export const MESSAGES = {
     notAssigned:  'You are not assigned to manage this brand',
   },
 
-  // ─── Brand Posts (Discover / Trending feed) ──────────────────────────────
+  // Brand posts (Discover feed)
   brandPosts: {
     created:        'Brand post created successfully',
     updated:        'Brand post updated successfully',
@@ -168,7 +167,7 @@ export const MESSAGES = {
     invalidTransition: (from: string, to: string) => `Cannot move post from ${from} to ${to}`,
   },
 
-  // ─── Brand Stories ────────────────────────────────────────────────────────
+  // Brand stories
   brandStories: {
     created:      'Brand story created successfully',
     deleted:      'Brand story deleted successfully',
@@ -177,7 +176,7 @@ export const MESSAGES = {
     notFound:     'Brand story not found or has expired',
   },
 
-  // ─── Email Templates ──────────────────────────────────────────────────────
+  // Email templates
   emailTemplates: {
     created:      'Email template created successfully',
     updated:      'Email template updated successfully',
@@ -190,7 +189,7 @@ export const MESSAGES = {
     testSent:     'Test email sent successfully',
   },
 
-  // ─── CMS Content Blocks ───────────────────────────────────────────────────
+  // CMS content blocks
   cms: {
     created:      'Content block created successfully',
     updated:      'Content block updated successfully',
@@ -202,7 +201,7 @@ export const MESSAGES = {
     published:    'Content block published successfully',
   },
 
-  // ─── Admin-side User Management ──────────────────────────────────────────
+  // Admin user management
   adminUsers: {
     listFetched:  'Users fetched successfully',
     fetched:      'User fetched successfully',
@@ -214,7 +213,7 @@ export const MESSAGES = {
     notSuspended:       'User is not currently suspended',
   },
 
-  // ─── GenAI SDK ────────────────────────────────────────────────────────────
+  // GenAI SDK
   sdk: {
     captionGenerated:   'Caption generated successfully',
     ragAnswered:        'Query answered successfully',
@@ -222,7 +221,7 @@ export const MESSAGES = {
     providerFailure:    'All configured AI providers failed to handle this request',
   },
 
-  // ─── Common / Generic ─────────────────────────────────────────────────────
+  // Generic
   common: {
     success:         'Operation completed successfully',
     notFound:        'Resource not found',
@@ -233,5 +232,5 @@ export const MESSAGES = {
   },
 } as const;
 
-// ─── Re-export for backward compatibility (replaces legacy responseMssg.ts) ─
+// Older code imports this as MSG
 export { MESSAGES as MSG };

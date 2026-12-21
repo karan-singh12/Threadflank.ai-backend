@@ -19,7 +19,7 @@ export class UploadsService {
 
     for await (const part of parts) {
       if (part.file) {
-        // Collect file stream to buffer in-memory to handle field ordering
+        // Buffered in memory so field order doesn't matter
         const chunks: Buffer[] = [];
         for await (const chunk of part.file) {
           chunks.push(chunk);
@@ -34,7 +34,7 @@ export class UploadsService {
       }
     }
 
-    // Folder is used as an object-key prefix; keep it to a safe single segment.
+    // Used as an object-key prefix, so keep it to one safe segment
     const imagePath = String(body.imagePath || "general").replace(/[^a-zA-Z0-9_-]/g, "") || "general";
 
     for (const tempFile of tempFiles) {
@@ -48,8 +48,8 @@ export class UploadsService {
         );
       }
 
-      // Goes to R2 (or Supabase / local disk, whichever StorageModule selected).
-      // `imagePath` is also passed for the local-disk fallback, which names the folder that way.
+      // Goes to whichever backend StorageModule picked. imagePath is
+      // for the local-disk fallback, which names the folder that way
       const result = await this.storage.save({
         buffer: tempFile.buffer,
         filename: tempFile.part.filename,
@@ -70,9 +70,8 @@ export class UploadsService {
       };
     }
 
-    // Attach to request object to mimic Express body-parser & multer outputs
+    // Same shape multer would put on the request
     req.body = body;
     req.file = fileInfo;
   }
 }
-

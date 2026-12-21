@@ -17,7 +17,7 @@ export interface BrandContentInput {
   variants: number;
 }
 
-/** What each piece of copy is, and the hard ceiling the destination imposes. */
+// What each piece of copy is, and the length limit of where it goes
 export const CONTENT_SPECS: Record<BrandContentType, { label: string; maxChars: number; brief: (len: string) => string }> = {
   product_description: {
     label: 'Product description',
@@ -77,10 +77,10 @@ const LANGUAGE_GUIDE: Record<BrandContentInput['language'], string> = {
   hinglish: 'Hinglish: Hindi written in Roman script mixed naturally with English, the way Indian fashion brands post on social media',
 };
 
-/** Single-line, bounded, quote-safe value so user text can't break out of its slot in the prompt. */
+// Single line, length-capped and quote-safe, so user text can't break out of its slot in the prompt
 const clean = (v: string | undefined, max = 200) => (v ?? '').replace(/[\r\n"]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
-/** v1 — brand content writer. Returns JSON so the panel can show separate, editable options. */
+// Returns JSON so the panel can show separate editable options
 export function brandContentPrompt(input: BrandContentInput): string {
   const spec = CONTENT_SPECS[input.contentType];
   const facts: string[] = [`Brand: ${clean(input.brand.name, 80)}`];

@@ -4,7 +4,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AppLogger } from '../../../shared/logger/logger.service';
 
-/** Following a brand, and telling followers and the waitlist when a drop goes live. */
+// Following brands, and telling followers and the waitlist when a drop goes live
 @Injectable()
 export class BrandFollowService {
   private readonly logger = new AppLogger();
@@ -20,7 +20,7 @@ export class BrandFollowService {
     return brand;
   }
 
-  /** Idempotent: following twice leaves one follow. */
+  // Following twice leaves one follow
   async follow(slug: string, userId: string) {
     const brand = await this.liveBrand(slug);
     await this.prisma.brandFollow.upsert({ where: { brandId_userId: { brandId: brand.id, userId } }, create: { brandId: brand.id, userId }, update: {} });
@@ -42,7 +42,7 @@ export class BrandFollowService {
     return (await this.prisma.brandFollow.count({ where: { brandId, userId } })) > 0;
   }
 
-  /** Brands the shopper follows, newest follow first. */
+  // Newest follow first
   async mine(userId: string) {
     const rows = await this.prisma.brandFollow.findMany({
       where: { userId, brand: { isDeleted: false, status: 'ACTIVE' } },
@@ -63,11 +63,8 @@ export class BrandFollowService {
     }
   }
 
-  /**
-   * Tells the waitlist and the brand's followers that a drop is live. Each drop is claimed with one
-   * conditional update first, so two server instances never send it twice. Drops that went live more
-   * than a day ago (e.g. created before this existed) are marked done without messaging anyone.
-   */
+  // Each drop is claimed with one conditional update first, so two servers never send it twice.
+  // Drops that went live over a day ago are marked done without messaging anyone
   async announceLaunches(now = new Date()): Promise<number> {
     const stale = new Date(now.getTime() - 86_400_000);
     await this.prisma.brandDrop.updateMany({ where: { notifiedAt: null, launchDate: { lt: stale } }, data: { notifiedAt: now } });
@@ -86,7 +83,7 @@ export class BrandFollowService {
       ]);
       const link = `/brands/${drop.brand.slug}`;
       const data = { brandId: drop.brand.id, dropId: drop.id };
-      // Waitlist first, with the stronger message; a follower who is also waiting gets only that one.
+      // Waitlist first, with the stronger message. Someone on both lists gets only that one
       const waitIds = new Set(waiting.map((w) => w.userId));
       await this.notifications.createMany([...waitIds], { type: 'DROP_LIVE', title: `${drop.title} is live`, body: `${drop.brand.name} just dropped ${drop.collectionName}. You were on the waitlist.`, link, data });
       await this.notifications.createMany(followers.map((f) => f.userId).filter((id) => !waitIds.has(id)), { type: 'DROP_LIVE', title: `${drop.brand.name} just dropped ${drop.collectionName}`, body: drop.title, link, data });

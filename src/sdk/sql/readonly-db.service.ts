@@ -2,23 +2,16 @@ import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { Pool, PoolClient } from 'pg';
 import { ColumnInfo, SQL_STATEMENT_TIMEOUT_MS, SQL_TABLE_ALLOWLIST } from './sql-schema';
 
-/**
- * The only connection generated SQL ever runs on.
- *
- * Three things make it safe, and they are independent of each other: the statement is wrapped in
- * a READ ONLY transaction (Postgres refuses a write inside one, whatever the guard missed), it
- * carries a statement timeout, and the transaction is always rolled back. Point
- * READONLY_DATABASE_URL at a role with SELECT on nothing but the allow-listed tables and the
- * boundary is enforced by the database itself; without it this still cannot write, but a bug in
- * the guard could read a table it should not, so production should always set it.
- */
+// The only connection generated SQL runs on. Each statement runs in a READ ONLY transaction
+// with a timeout and is always rolled back. In production set READONLY_DATABASE_URL to a role
+// that can only SELECT the allow-listed tables, so the database enforces the boundary too
 @Injectable()
 export class ReadOnlyDb implements OnModuleDestroy {
   private readonly logger = new Logger(ReadOnlyDb.name);
   private pool: Pool | null = null;
   private columnsCache: ColumnInfo[] | null = null;
 
-  /** True when a dedicated restricted role is configured, rather than borrowing the app's own. */
+  // True when a dedicated restricted role is configured
   get isolated(): boolean {
     return Boolean(process.env.READONLY_DATABASE_URL);
   }
@@ -38,7 +31,7 @@ export class ReadOnlyDb implements OnModuleDestroy {
       this.logger.warn('READONLY_DATABASE_URL is not set; generated SQL will run as the application role (read-only transaction only).');
     }
 
-    // Deliberately tiny: this path must never be able to starve the application's own pool.
+    // Deliberately tiny, this must never starve the app's own pool
     this.pool = new Pool({
       connectionString,
       max: 2,
@@ -49,10 +42,7 @@ export class ReadOnlyDb implements OnModuleDestroy {
     return this.pool;
   }
 
-  /**
-   * Runs one already-guarded statement. Every exit path rolls back, so nothing a query did —
-   * including a temp table a clever prompt talked the model into — survives the call.
-   */
+  // Every exit path rolls back, so nothing a query did survives the call
   async run<T = Record<string, unknown>>(sql: string, timeoutMs = SQL_STATEMENT_TIMEOUT_MS): Promise<{ rows: T[]; rowCount: number }> {
     const client: PoolClient = await this.getPool().connect();
     try {
@@ -65,17 +55,14 @@ export class ReadOnlyDb implements OnModuleDestroy {
       try {
         await client.query('ROLLBACK');
       } catch {
-        /* the transaction is already gone (timeout, dropped connection) */
+        // the transaction is already gone (timeout, dropped connection)
       }
       client.release();
     }
   }
 
-  /**
-   * The allow-listed columns as the database actually has them. Read once and kept, since the
-   * schema only changes on deploy, and it is this — not a hand-written list — that the model is
-   * shown, so the prompt cannot drift away from the real tables.
-   */
+  // The allow-listed columns as the database has them, read once. The model is shown these,
+  // so the prompt can't drift from the real tables
   async columns(): Promise<ColumnInfo[]> {
     if (this.columnsCache) return this.columnsCache;
 

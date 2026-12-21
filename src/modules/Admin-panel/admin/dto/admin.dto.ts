@@ -4,7 +4,7 @@ import { Type } from 'class-transformer';
 export class AdminUserFilterDto {
   @IsOptional()
   @IsString()
-  search?: string;    // search by email or username
+  search?: string;    // email or username
 
   @IsOptional()
   @IsString()

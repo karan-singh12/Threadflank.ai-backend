@@ -5,10 +5,8 @@ import { isMonthKey, monthKey } from '../../Brand-panel/ranking/ranking-formula'
 
 const clamp = (v: string | undefined, def: number, max: number) => Math.min(Math.max(parseInt(v ?? '', 10) || def, 1), max);
 
-/**
- * The three monthly lists from the blueprint: Top Brands, Top Launches and Most Draped Outfits.
- * Earned only: sponsored placement is served separately (/spotlight) and always labelled.
- */
+// Monthly Top Brands, Top Launches and Most Draped Outfits. Earned only,
+// sponsored placement is served separately (/spotlight) and always labelled
 @ApiTags('Rankings (App)')
 @Controller('rankings')
 export class RankingsController {

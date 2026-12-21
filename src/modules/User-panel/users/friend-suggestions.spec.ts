@@ -2,12 +2,9 @@ import { UsersService } from './users.service';
 import type { PrismaService } from '../../../prisma/prisma.service';
 import type { NotificationsService } from '../notifications/notifications.service';
 
-/**
- * Friend suggestions are rendered by three clients — the web panel, the phone app and the brand
- * panel — and all three read them as a FriendUser and send the request by username or email. When
- * this endpoint answered with `{ name, detail }` instead, the web panel's Suggested tab threw on
- * `(undefined)[0]` and took the Messages page down, and no client could add a suggested person.
- */
+// The web panel, phone app and brand panel all read suggestions as a FriendUser and send
+// the request by username or email. A { name, detail } shape once crashed the web panel's
+// Suggested tab and made suggested people impossible to add
 describe('UsersService.getFriendSuggestions', () => {
   const rows = [
     { id: 'u2', email: 'asha@example.com', username: 'asha', avatar: null, bio: 'Saree stylist' },

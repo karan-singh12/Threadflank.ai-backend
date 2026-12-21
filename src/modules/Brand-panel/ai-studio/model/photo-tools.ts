@@ -1,13 +1,8 @@
 import { findBackdrop } from './model-presets';
 
-/**
- * AI Studio photo tools (blueprint 3.4): edits of a garment photo the brand already has, as opposed
- * to a full model shoot. Prompts are written here, never taken from the brand, apart from an ad's
- * short headline which is quoted as text to print.
- *
- * Results are kept with the model shots (modelId "tool:<id>"), so they show in the Model gallery and
- * the Content library like any other photo.
- */
+// Edits of a garment photo the brand already has, as opposed to a full model shoot. Prompts are
+// ours, only an ad headline comes from the brand and is quoted as text to print. Results are
+// stored with model shots (modelId "tool:<id>") so they show in the gallery and library
 
 export const PHOTO_TOOL_COST = 4;
 
@@ -27,7 +22,7 @@ export type PhotoToolInput = { tool: PhotoToolId; backdropId?: string; format?: 
 const KEEP_GARMENT =
   "Reproduce the garment in image 1 exactly: its colour, print, embroidery, fabric texture, neckline, sleeves, length and every detail. Don't redesign, recolour or add anything to it.";
 
-/** The prompt and frame shape for one tool. Throws on a missing or unknown choice. */
+// Throws on a missing or unknown choice
 export function photoToolPrompt(input: PhotoToolInput): { prompt: string; aspectRatio: '3:4' | '1:1' | '9:16'; backdropId: string } {
   if (input.tool === 'background') {
     const backdrop = findBackdrop(input.backdropId ?? '');

@@ -1,7 +1,6 @@
 export interface WardrobeCombosInput {
   occasion?: string;
   count?: number;
-  /** Prefer items that are rarely or never worn. */
   focusUnderused?: boolean;
   notes?: string;
 }
@@ -17,7 +16,6 @@ export interface ComboPromptItem {
   daysSinceWorn: number | null;
 }
 
-/** v1 — system prompt for wardrobe combination generation (feature #4). */
 export function wardrobeCombosSystemPrompt(): string {
   return [
     "You are Threadflank's personal stylist. Build complete outfits ONLY from the user's own wardrobe items listed below.",

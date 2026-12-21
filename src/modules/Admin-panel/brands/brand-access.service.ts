@@ -4,11 +4,7 @@ import { MESSAGES } from '../../../common/constants/messages.constant';
 import { AuthenticatedAdmin } from '../../../common/interfaces/admin-jwt-payload.interface';
 import { AdminRole } from '@prisma/client';
 
-/**
- * Shared BRAND_MANAGER scoping check, reused by brands/brand-posts/brand-stories
- * services: SUPER_ADMIN and ADMIN can touch any brand; BRAND_MANAGER only the
- * brands they're explicitly assigned to via BrandManagerAssignment.
- */
+// SUPER_ADMIN and ADMIN can manage any brand, a BRAND_MANAGER only the brands assigned to them
 @Injectable()
 export class BrandAccessService {
   constructor(private readonly prisma: PrismaService) {}
@@ -25,8 +21,7 @@ export class BrandAccessService {
     }
   }
 
-  /** For list endpoints: returns the brandId filter a BRAND_MANAGER is limited to, or
-   * `undefined` for SUPER_ADMIN/ADMIN (no restriction). */
+  // The brandId filter for a BRAND_MANAGER, undefined for SUPER_ADMIN and ADMIN
   async scopedBrandIds(admin: AuthenticatedAdmin): Promise<string[] | undefined> {
     if (admin.role === AdminRole.SUPER_ADMIN || admin.role === AdminRole.ADMIN) return undefined;
 

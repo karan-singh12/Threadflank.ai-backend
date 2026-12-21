@@ -2,7 +2,7 @@ import { CanActivate, createParamDecorator, ExecutionContext, ForbiddenException
 import { AuthenticatedBrand, BrandJwtStrategy } from './brand-jwt.strategy';
 import { roleRefusal } from './brand-roles';
 
-/** Guards every /brand/* route except the public auth ones. Attaches the payload to `request.brand`. */
+// Guards every /brand/* route except the public auth ones. Attaches the payload to `request.brand`
 @Injectable()
 export class BrandAuthGuard implements CanActivate {
   constructor(private readonly brandJwt: BrandJwtStrategy) {}
@@ -22,7 +22,7 @@ export class BrandAuthGuard implements CanActivate {
   }
 }
 
-/** The signed-in brand account. `brandId` always comes from here, never from the URL or body. */
+// The signed-in brand account. `brandId` always comes from here, never from the URL or body
 export const CurrentBrand = createParamDecorator((_data: unknown, ctx: ExecutionContext): AuthenticatedBrand => {
   return ctx.switchToHttp().getRequest().brand;
 });

@@ -7,8 +7,7 @@ export interface RagQueryResult {
   sources: { sourceType: string; sourceId: string; score: number }[];
 }
 
-/** RAG pipeline example: retrieve top-k chunks from the vector store, then ask the
- * router (task type "rag-answer") to synthesize a grounded answer from them. */
+// Retrieves the top chunks from the vector store and asks the router for a grounded answer
 @Injectable()
 export class RagQueryService {
   constructor(
@@ -16,7 +15,7 @@ export class RagQueryService {
     private readonly router: ModelRouter,
   ) {}
 
-  // "cms" is the namespace published CMS content is ingested into (see CmsService.publish).
+  // Published CMS content is ingested here (see CmsService.publish)
   async query(question: string, namespace = 'cms', topK = 5, requestedBy?: string): Promise<RagQueryResult> {
     const matches = await this.retriever.retrieve(question, topK, namespace);
 

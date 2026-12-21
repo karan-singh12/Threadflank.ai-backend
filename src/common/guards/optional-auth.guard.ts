@@ -2,11 +2,7 @@ import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { JwtStrategy } from '../../modules/User-panel/auth/strategies/jwt.strategy';
 import { AuthenticatedUser } from '../interfaces/jwt-payload.interface';
 
-/**
- * Optional HTTP JWT Authentication Guard.
- * If a valid Bearer token is provided, attaches the user to request.user.
- * If no token or an invalid token is provided, lets the request proceed anonymously without throwing 401.
- */
+// Like AuthGuard, but a missing or invalid token just means an anonymous request
 @Injectable()
 export class OptionalAuthGuard implements CanActivate {
   constructor(private readonly jwtStrategy: JwtStrategy) {}
@@ -20,7 +16,6 @@ export class OptionalAuthGuard implements CanActivate {
         const payload = await this.jwtStrategy.verify(token);
         request['user'] = payload as AuthenticatedUser;
       } catch {
-        // Invalid or expired token: fall back to anonymous guest
         request['user'] = undefined;
       }
     } else {

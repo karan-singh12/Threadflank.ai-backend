@@ -22,14 +22,12 @@ export interface BrandCard {
   announcementText: string;
   piecesCount: number;
   previews: { id: string; image: string; title: string }[];
-  /** ISO time of the brand's next drop, if one is coming. */
+  // ISO time of the next drop, if one is coming
   nextDrop: string | null;
 }
 
-/**
- * The brands page for 1000+ brands: one page of cards at a time, searchable and filterable.
- * Every query is bounded by the page size: counts, previews and drops are fetched only for the brands on the page.
- */
+// The brands page, built for 1000+ brands: one searchable page of cards at a time.
+// Counts, previews and drops are only fetched for the brands on the page
 @Injectable()
 export class BrandDirectoryService {
   private readonly categoriesCache = new TtlCache<{ name: string; count: number }[]>(60_000, 4);
@@ -62,7 +60,7 @@ export class BrandDirectoryService {
     return { items, page, limit, total, hasMore: page * limit < total };
   }
 
-  /** Counts, three preview photos and the next drop: for the brands on this page only. */
+  // Counts, three preview photos and the next drop, for this page's brands only
   private async enrich(rows: { id: string; name: string; slug: string; logoUrl: string | null; description: string | null; category: string | null; isVerified: boolean; socialLinks: unknown }[]): Promise<BrandCard[]> {
     if (rows.length === 0) return [];
     const ids = rows.map((r) => r.id);
@@ -90,7 +88,7 @@ export class BrandDirectoryService {
         name: r.name,
         slug: r.slug,
         logo: r.logoUrl ?? '',
-        // A real cover photo only: the brand's own banner, else its first piece. Never a stretched logo.
+        // A real cover photo only: the brand banner, else its first piece. Never a stretched logo
         banner: text(social.banner) || pv[0]?.image || '',
         category: r.category ?? '',
         isVerified: r.isVerified,
@@ -104,7 +102,7 @@ export class BrandDirectoryService {
     });
   }
 
-  /** The category chips on the brands page, with how many brands each has. Cached for a minute. */
+  // Category chips with brand counts, cached for a minute
   categories() {
     return this.categoriesCache.get('all', async () => {
       const rows = await this.prisma.brand.groupBy({
@@ -112,7 +110,7 @@ export class BrandDirectoryService {
         where: { isDeleted: false, status: 'ACTIVE', category: { not: null }, products: { some: { status: 'PUBLISHED' } } },
         _count: { _all: true },
       });
-      // "Denim" and "denim" are one chip.
+      // "Denim" and "denim" are one chip
       const merged = new Map<string, { name: string; count: number }>();
       for (const r of rows) {
         const name = (r.category ?? '').replace(/\s+/g, ' ').trim();

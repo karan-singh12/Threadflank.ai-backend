@@ -1,18 +1,14 @@
-/**
- * Indian festivals and wedding seasons, so brands can plan edits ahead (blueprint 3.6). Fixed-date
- * days are exact; lunar festivals move every year and are marked `approximate` (the panel says
- * "around"). Admins run the actual platform campaigns; this list only helps brands plan. Extend it
- * once a year.
- */
+// Indian festivals and wedding seasons for planning ahead. Lunar dates move every year and are
+// marked approximate. Extend this list once a year
 export interface FestivalDate {
   id: string;
   name: string;
   kind: 'festival' | 'wedding_season';
-  /** YYYY-MM-DD. */
+  // YYYY-MM-DD
   start: string;
   end?: string;
   approximate: boolean;
-  /** An occasion from the admin list this matches, for "tag your pieces" hints. */
+  // An occasion from the admin list this matches, for "tag your pieces" hints
   occasion?: string;
 }
 
@@ -51,7 +47,7 @@ export const FESTIVALS: FestivalDate[] = [
   F('christmas-2027', 'Christmas', '2027-12-25', false),
 ];
 
-/** Festivals whose day (or season) hasn't ended yet, within the next `days` days, soonest first. */
+// Festivals whose day (or season) hasn't ended yet, within the next `days` days, soonest first
 export function upcomingFestivals(now = new Date(), days = 365): FestivalDate[] {
   const today = now.toISOString().slice(0, 10);
   const until = new Date(now.getTime() + days * 86_400_000).toISOString().slice(0, 10);

@@ -43,7 +43,7 @@ describe('ModelRouter', () => {
 
   it('falls back to the next provider in the chain on a transient failure', async () => {
     const gemini = makeProvider('gemini', new ProviderTransientError('gemini', new Error('rate limited')));
-    // The default chain is gemini, openrouter, groq, claude, openai (router-config.ts): OpenRouter is next.
+    // Default chain is gemini, openrouter, groq, claude, openai, so OpenRouter is next
     const openrouter = makeProvider('openrouter', async () => ({ content: 'from openrouter', provider: 'openrouter', model: 'google/gemini-3.8-flash' }));
     mockClientFactory.get.mockImplementation((name: string) => (name === 'gemini' ? gemini : name === 'openrouter' ? openrouter : makeProvider(name, async () => ({}))));
 
@@ -126,7 +126,6 @@ describe('ModelRouter', () => {
 
     mockClientFactory.get.mockImplementation((name: string) => (name === 'gemini' ? gemini : name === 'openrouter' ? openrouter : makeProvider(name, async () => ({}))));
 
-    // Set Gemini in cooldown
     router.setProviderExhausted('gemini', true, 60_000);
 
     const result = await router.execute({ taskType: 'caption-generation', messages: [{ role: 'user', content: 'hello' }] });

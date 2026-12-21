@@ -5,7 +5,7 @@ import { BrandFilterDto } from '../../Admin-panel/brands/dto/brand-filter.dto';
 import { OptionalAuthGuard } from '../../../common/guards/optional-auth.guard';
 import { MESSAGES } from '../../../common/constants/messages.constant';
 
-/** App-facing read surface for the Discover feed's brand strip (PRD §4.5) — accessible publicly or with optional auth */
+// Brand strip on the Discover feed, works with or without login
 @ApiTags('Brands (App)')
 @ApiBearerAuth()
 @Controller('brands')

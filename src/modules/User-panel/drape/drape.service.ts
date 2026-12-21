@@ -14,14 +14,14 @@ import { GarmentSlot, SlotItem, TryOnRequestDto } from './dto/tryon.dto';
 export type GroupPersonResult = {
     ref: string;
     name: string;
-    /** This person's own render, or their twin when they had no outfit or their render failed. */
+    // This person's render, or their twin if they had no outfit or the render failed
     imageUrl: string;
     dressed: boolean;
     error?: string;
 };
 
 export type GroupDrapeResult = {
-    /** The final photo: the composed group, or the single person's render. Null if composing failed. */
+    // The composed group or the single render. Null if composing failed
     imageUrl: string | null;
     composed: boolean;
     posture: string | null;
@@ -32,7 +32,7 @@ export type GroupDrapeResult = {
     composeError?: string;
 };
 
-/** Wider frames as the group grows, so everyone fits head to toe. */
+// Wider frames for bigger groups, so everyone fits head to toe
 function groupAspect(count: number): AspectRatio {
     if (count <= 2) return '3:4';
     if (count <= 4) return '4:3';
@@ -77,9 +77,7 @@ export class DrapeService {
         private readonly prisma: PrismaService,
     ) {}
 
-    /**
-     * If a dress is included, remove top and bottom slots as they conflict.
-     */
+    // A dress replaces top and bottom
     normaliseSlots(slots: SlotItem[]): SlotItem[] {
         const hasDress = slots.some((s) => s.slot === GarmentSlot.DRESS);
         if (hasDress) {
@@ -88,9 +86,7 @@ export class DrapeService {
         return slots;
     }
 
-    /**
-     * Executes the virtual try-on slot pipeline.
-     */
+    // Single garment try-on
     async processTryOn(
         userId: string,
         dto: TryOnRequestDto,
@@ -112,17 +108,15 @@ export class DrapeService {
 
         const images = [dto.modelImageUrl, ...activeSlots.map((s) => s.garmentUrl)];
 
-        // Generate image through backend ImageProviderService (Gemini / Replicate)
         const genResult = await this.imageProvider.generate({
             prompt,
             images,
             aspectRatio: '3:4',
         });
 
-        // Convert generated image URL/data URI to Buffer
         let imageBuffer = await this.urlOrDataToBuffer(genResult.url);
 
-        // Optional background removal via CutoutService (MODNet)
+        // Background removal is optional
         let noBackground = false;
         if (dto.removeBackground) {
             try {
@@ -134,7 +128,6 @@ export class DrapeService {
             }
         }
 
-        // Upload to Cloudflare R2 / Storage
         const filename = `drape-${userId}-${Date.now()}.png`;
         const saved = await this.storage.save({
             buffer: imageBuffer,
@@ -143,7 +136,6 @@ export class DrapeService {
             mimetype: 'image/png',
         });
 
-        // Save DrapedResult record in database
         const record = await this.prisma.drapedResult.create({
             data: {
                 userId,
@@ -163,15 +155,10 @@ export class DrapeService {
         };
     }
 
-    /**
-     * Drape for one or more people, with Gemini (the engine that reads every reference image).
-     *
-     * - One person: one request, dressed and placed in the scene.
-     * - A group whose images fit one request (GEMINI_GROUP_MAX_IMAGES, default 14): one request
-     *   with every twin, every person's pieces and the scene, posed for their relation.
-     * - A larger group: pass 1 dresses each twin separately, pass 2 composes them. If composing
-     *   fails, each person's render comes back so the client can collage them.
-     */
+    // Drape for one or more people with Gemini, the engine that reads every reference image.
+    // One person: one request. A group that fits GEMINI_GROUP_MAX_IMAGES (default 14): one request.
+    // Larger groups: each twin dressed separately, then composed. If composing fails each render
+    // comes back so the client can collage them
     async processGroup(userId: string, dto: GroupDrapeDto): Promise<GroupDrapeResult> {
         if (!dto.people.some((p) => normalisePieces(p.outfit).length > 0)) {
             throw new BadRequestException('Give at least one person an outfit.');
@@ -199,7 +186,7 @@ export class DrapeService {
             throw new BadRequestException(reason instanceof Error ? reason.message : String(reason));
         }
 
-        // In-memory images feed pass 2; stored URLs go back to the client.
+        // In-memory images feed pass 2, stored URLs go back to the client
         const dressed = dto.people.map((p, i) => {
             const r = renders[i];
             return r.status === 'fulfilled' && r.value ? r.value.url : p.twinImage;
@@ -244,7 +231,7 @@ export class DrapeService {
         }
     }
 
-    /** The whole group in a single Gemini request (see buildOnePassGroupPrompt). */
+    // See buildOnePassGroupPrompt
     private async processGroupInOneRequest(userId: string, dto: GroupDrapeDto, stamp: number): Promise<GroupDrapeResult> {
         const posture = resolvePosture(dto.people, dto.posture ?? 'auto');
         const job = buildOnePassGroupPrompt(dto);
@@ -261,9 +248,7 @@ export class DrapeService {
         return { imageUrl, composed: true, posture, people, provider: group.provider, model: group.model, resultId: record.id };
     }
 
-    /**
-     * Executes look edits (re-posing, cosmetics/makeup, or text describing).
-     */
+    // Re-posing, makeup or a described change
     async processLookEdit(
         userId: string,
         dto: LookEditDto,
@@ -302,14 +287,10 @@ export class DrapeService {
         };
     }
 
-    /**
-     * Executes video animation of a look.
-     */
     async processAnimate(dto: AnimateDto): Promise<{ videoUrl: string }> {
         const motionDesc = MOTIONS[dto.motion] || MOTIONS.turn;
         const prompt = `${motionDesc} Keep the person's face, body and every detail of the outfit exactly the same. Steady camera, photorealistic, smooth motion.`;
 
-        // Video models run via Replicate official video model or fallback
         const model = process.env.LIVENESS_MODEL || 'wan-video/wan-2.2-i2v-fast';
         const res = await this.imageProvider.generate({
             prompt,
@@ -342,14 +323,10 @@ export class DrapeService {
         return { videoUrl: res.url };
     }
 
-    /**
-     * Removes background from a raw image buffer and returns PNG bytes with subject bounding box.
-     */
+    // PNG bytes and the subject's bounding box
     async processCutout(buffer: Buffer) {
         return this.cutout.removeBackground(buffer);
     }
-
-    // ── Helpers ────────────────────────────────────────────────────────────────
 
     private async saveImage(urlOrData: string, filename: string): Promise<string> {
         const buffer = await this.urlOrDataToBuffer(urlOrData);

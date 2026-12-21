@@ -6,7 +6,6 @@ import {
 import { Server } from 'socket.io';
 import { AppLogger } from '../../../../shared/logger/logger.service';
 
-// Notification gateway to send real-time socket alerts to connected users
 @WebSocketGateway({
   cors:      { origin: '*' },
   namespace: '/',
@@ -18,12 +17,9 @@ export class PushNotificationGateway implements OnGatewayInit {
   private readonly logger = new AppLogger();
 
   afterInit() {
-    this.logger.info('PushNotificationGateway', 'Initialized ✅');
+    this.logger.info('PushNotificationGateway', 'Ready');
   }
 
-  // ─── Helpers called from Services ────────────────────────────────────────
-
-  /** Send a generic notification to a specific user's socket room */
   notify(userId: string, event: string, payload: Record<string, unknown>): void {
     this.server.to(`user:${userId}`).emit(event, {
       ...payload,
@@ -31,7 +27,6 @@ export class PushNotificationGateway implements OnGatewayInit {
     });
   }
 
-  /** Notify a user about a new friend request */
   notifyFriendRequest(targetUserId: string, request: Record<string, unknown>): void {
     this.notify(targetUserId, 'notification:friendRequest', {
       type:    'FRIEND_REQUEST',
@@ -40,7 +35,6 @@ export class PushNotificationGateway implements OnGatewayInit {
     });
   }
 
-  /** Notify a user that their friend request was accepted */
   notifyFriendAccepted(targetUserId: string, friendship: Record<string, unknown>): void {
     this.notify(targetUserId, 'notification:friendAccepted', {
       type:    'FRIEND_ACCEPTED',
@@ -49,7 +43,7 @@ export class PushNotificationGateway implements OnGatewayInit {
     });
   }
 
-  /** Notify a user about a new message when they're not in the conversation */
+  // Only for users who aren't in the conversation
   notifyNewMessage(targetUserId: string, message: Record<string, unknown>): void {
     this.notify(targetUserId, 'notification:message', {
       type:    'NEW_MESSAGE',
@@ -57,9 +51,4 @@ export class PushNotificationGateway implements OnGatewayInit {
       data:    message,
     });
   }
-
-  // @future FCM integration:
-  // async sendFcmPush(deviceToken: string, title: string, body: string): Promise<void> {
-  //   await admin.messaging().send({ token: deviceToken, notification: { title, body } });
-  // }
 }

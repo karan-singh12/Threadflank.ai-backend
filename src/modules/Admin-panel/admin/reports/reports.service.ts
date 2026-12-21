@@ -5,9 +5,7 @@ import { PrismaService } from '../../../../prisma/prisma.service';
 export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /**
-   * Generates a comprehensive summary report of user registration, messages, and call activities.
-   */
+  // Summary of sign-ups, messages and calls
   async getUserActivityReport() {
     const users = await this.prisma.user.findMany({
       select: {
@@ -28,7 +26,6 @@ export class ReportsService {
       orderBy: { createdAt: 'desc' },
     });
 
-    // Format output
     return users.map((user) => ({
       id: user.id,
       email: user.email,
@@ -43,9 +40,7 @@ export class ReportsService {
     }));
   }
 
-  /**
-   * Generates a message activity report grouped by conversation rooms.
-   */
+  // Message activity per conversation
   async getChatActivityReport() {
     const conversations = await this.prisma.conversation.findMany({
       include: {
@@ -89,24 +84,18 @@ export class ReportsService {
     return [...dmReports, ...groupReports];
   }
 
-  /**
-   * Generates a security and system traffic analytics summary report.
-   */
+  // Traffic and security summary
   async getSystemTrafficReport() {
     const logs = await this.prisma.trafficLog.findMany({
       orderBy: { timestamp: 'desc' },
-      take: 1000, // Limit report to last 1000 requests
+      take: 1000, // last 1000 requests only
     });
 
-    // Aggregate statistics
     const totalRequests = logs.length;
     const suspiciousRequests = logs.filter(l => l.suspicious).length;
-    
-    // Group by status codes
+
     const statusCodes: Record<number, number> = {};
-    // Group by request methods
     const methods: Record<string, number> = {};
-    // Group by IP
     const ipCounts: Record<string, number> = {};
 
     logs.forEach((log) => {
@@ -115,7 +104,6 @@ export class ReportsService {
       ipCounts[log.ip] = (ipCounts[log.ip] || 0) + 1;
     });
 
-    // Get top 5 active IPs
     const topIps = Object.entries(ipCounts)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5)

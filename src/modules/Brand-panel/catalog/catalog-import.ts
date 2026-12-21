@@ -1,10 +1,7 @@
-/**
- * Turns one row of a bulk import (a CSV line the panel has already split into fields) into a clean piece,
- * or throws a one-sentence reason the brand can act on. Pure functions, so they are easy to test.
- */
+// One already-split CSV row into a clean piece, or a one-sentence reason the brand can act on
 
 export interface ImportResolver {
-  /** The exact category name an admin gave it; throws when it is not in the list. */
+  // The exact category name an admin gave it; throws when it is not in the list
   category(value: string): string;
   occasions(values: string[]): string[];
 }
@@ -31,7 +28,7 @@ const MAX_LIST = 20;
 
 const text = (v: unknown) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim() : '');
 
-/** Accepts a real array or a delimited string ("Red|Blue"). */
+// Accepts a real array or a delimited string ("Red|Blue")
 function list(v: unknown, split: RegExp): string[] {
   const parts = Array.isArray(v) ? v.map(text) : text(v).split(split);
   const out: string[] = [];

@@ -11,7 +11,7 @@ const RENDERED = `data:image/png;base64,${Buffer.from('png-bytes').toString('bas
 
 const SETUP = { modelId: 'curve', poseId: 'walk', backdropId: 'terrace', framingId: 'full', customImageUrl: PHOTO };
 
-/** An in-memory BrandModelShot table plus the two credit statements the service leans on. */
+// In-memory BrandModelShot table plus the two credit statements
 function fakeDb(credits = 100) {
   const rows: any[] = [];
   const avatars: any[] = [];
@@ -137,7 +137,7 @@ describe('BrandModelService.create', () => {
     const { shot, remainingCredits } = await service.create('b1', SETUP as any);
 
     expect(images.generate).toHaveBeenCalledTimes(1);
-    // The flat photo has to reach the engine, or it would invent a garment.
+    // The flat photo must reach the engine, or it would invent a garment
     expect(images.calls[0].images).toEqual([PHOTO]);
     expect(images.calls[0].engines).toEqual(['gemini']);
     expect(storage.save).toHaveBeenCalledTimes(1);
@@ -251,7 +251,7 @@ describe("the brand's own models", () => {
 
     const bad = makeService({ credits: 20, images: { error: new Error('RESOURCE_EXHAUSTED') } });
     const saved = await bad.service.createAvatar('b1', { ...AANYA, renderPortrait: true } as any);
-    // The model is kept; only the portrait failed, and nothing was charged.
+    // The model is kept, only the portrait failed, and nothing was charged
     expect(saved.avatar.name).toBe('Aanya');
     expect(saved.portraitError).toMatch(/out of quota/);
     expect(bad.db.state.credits).toBe(20);
@@ -260,7 +260,7 @@ describe("the brand's own models", () => {
   it('shoots on the model, showing the engine its portrait so the face stays the same', async () => {
     const { service, images, db } = makeService();
     const { avatar } = await service.createAvatar('b1', AANYA as any);
-    // A portrait the service can read back (the fake storage's paths don't exist on disk).
+    // A portrait the service can read back, the fake storage paths don't exist on disk
     await db.prisma.brandAvatar.update({ where: { id: avatar.id }, data: { portraitUrl: RENDERED } });
 
     const { shot } = await service.create('b1', { ...SETUP, modelId: undefined, avatarId: avatar.id } as any);

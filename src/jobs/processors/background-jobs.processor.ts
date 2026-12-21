@@ -8,10 +8,6 @@ import { AppLogger } from "../../shared/logger/logger.service";
 export class BackgroundJobsProcessor extends WorkerHost {
   private readonly logger = new AppLogger();
 
-  /**
-   * Main entrypoint for processing jobs from the 'background-jobs' queue.
-   * Handles job orchestration based on job names.
-   */
   async process(job: Job<any, any, string>): Promise<any> {
     this.logger.info(
       "BackgroundJobsProcessor",
@@ -22,7 +18,7 @@ export class BackgroundJobsProcessor extends WorkerHost {
       switch (job.name) {
         case "test-job":
           return await this.handleTestJob(job.data);
-        
+
         default:
           this.logger.warn(
             "BackgroundJobsProcessor",
@@ -40,15 +36,12 @@ export class BackgroundJobsProcessor extends WorkerHost {
     }
   }
 
-  /**
-   * Handler for verification/test jobs
-   */
+  // Used to check that the queue and workers are running
   private async handleTestJob(data: any): Promise<{ success: boolean; data: any }> {
     this.logger.info(
       "BackgroundJobsProcessor",
       `Executing test job with data: ${JSON.stringify(data)}`
     );
-    // Simulate some work
     await new Promise((resolve) => setTimeout(resolve, 500));
     return { success: true, data };
   }

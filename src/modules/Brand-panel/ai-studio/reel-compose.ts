@@ -4,18 +4,13 @@ import { promises as fs } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-/**
- * Stitches a reel with ffmpeg: every shot is re-encoded to the same shape, codec and frame rate,
- * the brand's opening and closing cards are drawn the same way, and the lot is concatenated
- * without another encode. Doing it in two steps (normalise, then concat) is far more predictable
- * than one large filter graph, and a single bad clip fails on its own line.
- *
- * Nothing the brand typed is ever interpolated into a filter string. drawtext reads its text from
- * a file (`textfile=`) and every path ffmpeg sees is a plain relative name inside a temp directory
- * it runs in, so a colon, quote or backslash in a brand or garment name cannot break the command.
- *
- * ffmpeg is expected on PATH; the Docker image installs it with the DejaVu fonts.
- */
+// Stitches a reel with ffmpeg: each shot is re-encoded to one shape, codec and frame rate, the
+// brand cards are drawn the same way, then everything is concatenated without another encode.
+// Two steps are more predictable than one big filter graph, and a bad clip fails on its own.
+//
+// Brand text never goes into a filter string: drawtext reads it from a file and every path is a
+// plain name inside a temp dir, so quotes or colons in a name can't break the command.
+// ffmpeg must be on PATH, the Docker image installs it with the DejaVu fonts
 
 const logger = new Logger('BrandReelCompose');
 
@@ -35,7 +30,7 @@ const FONT_CANDIDATES = [
 let ffmpegChecked: Promise<boolean> | null = null;
 let fontPath: string | null | undefined;
 
-/** Whether ffmpeg can be run at all. Checked once per process. */
+// Checked once per process
 export function hasFfmpeg(): Promise<boolean> {
   ffmpegChecked ??= run(['-version'])
     .then(() => true)
@@ -54,7 +49,7 @@ async function findFont(): Promise<string | null> {
       fontPath = candidate;
       return fontPath;
     } catch {
-      /* try the next one */
+      // try the next one
     }
   }
   logger.warn('No usable font found: reel cards will be rendered without text.');
@@ -62,7 +57,7 @@ async function findFont(): Promise<string | null> {
   return null;
 }
 
-/** Runs ffmpeg and rejects with the tail of its stderr, which is where it says what went wrong. */
+// Rejects with the tail of stderr, where ffmpeg says what went wrong
 function run(args: string[], cwd?: string): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn('ffmpeg', args, { cwd, stdio: ['ignore', 'ignore', 'pipe'] });
@@ -82,7 +77,7 @@ function run(args: string[], cwd?: string): Promise<void> {
 
 const SILENT_AUDIO = ['-f', 'lavfi', '-i', 'anullsrc=channel_layout=stereo:sample_rate=44100'];
 
-/** One encoder setting for every segment, so the pieces join without a second encode. */
+// One encoder setting for every segment, so they join without a second encode
 const ENCODE = [
   '-c:v', 'libx264',
   '-preset', 'veryfast',
@@ -99,47 +94,46 @@ const ENCODE = [
   '-movflags', '+faststart',
 ];
 
-/** Fills the frame at 1080x1920 whatever shape the engine returned. */
+// Fills 1080x1920 whatever shape the engine returned
 const FIT = `scale=${WIDTH}:${HEIGHT}:force_original_aspect_ratio=increase,crop=${WIDTH}:${HEIGHT},fps=${FPS},setsar=1`;
 
 export type ReelShotInput = {
-  /** The rendered clip on disk. */
   file: string;
-  /** Lower-third headline, usually the garment's name. */
+  // Lower-third headline, usually the garment name
   label: string;
-  /** Lower-third second line, usually the price. */
+  // Lower-third second line, usually the price
   caption: string;
 };
 
 export type ComposeInput = {
   shots: ReelShotInput[];
   brandName: string;
-  /** Drawn on the closing card, e.g. "yourbrand.com". */
+  // Closing card text, e.g. "yourbrand.com"
   site: string;
   outroLine: string;
   cardColor: string;
   introSec: number;
   outroSec: number;
-  /** Seconds each rendered clip runs, used for the reported length. */
+  // Seconds per rendered clip, for the reported length
   shotSeconds: number;
-  /** Cut every clip to this many seconds (shorter than the render) so the reel hits its length. */
+  // Each clip is cut to this so the reel hits its length
   trimSec?: number;
-  /** The brand's logo on disk, for the opening card. Optional. */
+  // Optional logo for the opening card
   logoFile?: string;
 };
 
-/** Builds the reel and returns its bytes plus how long it runs. */
+// Returns the reel bytes and its length
 export async function composeReel(input: ComposeInput): Promise<{ video: Buffer; durationSec: number }> {
   if (!(await hasFfmpeg())) throw new Error('Video stitching is not available on this server.');
 
-  // Everything ffmpeg touches lives here and is named plainly, so no path ever needs escaping.
+  // Everything ffmpeg touches lives here with plain names, so no path needs escaping
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'tf-reel-'));
   const text = new TextWriter(dir);
   try {
     let typeface: string | null = null;
     const found = await findFont();
     if (found) {
-      // Copied in so the filter can name it "font.ttf" rather than an absolute path.
+      // Copied in so the filter can say "font.ttf" instead of an absolute path
       await fs.copyFile(found, path.join(dir, 'font.ttf'));
       typeface = 'font.ttf';
     }
@@ -152,7 +146,7 @@ export async function composeReel(input: ComposeInput): Promise<{ video: Buffer;
 
     const segments: string[] = [];
 
-    // Opening card: the brand's name, under its logo when it has one.
+    // Opening card: brand name, under the logo when there is one
     segments.push(
       await card(dir, 'seg-000.mp4', {
         seconds: input.introSec,
@@ -160,7 +154,7 @@ export async function composeReel(input: ComposeInput): Promise<{ video: Buffer;
         lines: [
           { file: await text.write(input.brandName), size: 84, y: '(h/2)-40' },
           { file: await text.write('Try it on before you buy'), size: 40, y: '(h/2)+70', alpha: 0.72 },
-          // The platform, small, under the brand: the same badge the studio preview shows.
+          // Small platform badge under the brand, same as the studio preview
           { file: await text.write('on ThreadFlank'), size: 32, y: '(h/2)+150', alpha: 0.6 },
         ],
         logo,
@@ -168,7 +162,7 @@ export async function composeReel(input: ComposeInput): Promise<{ video: Buffer;
       }),
     );
 
-    // One normalised segment per outfit, with its lower-third burned in.
+    // One segment per outfit with its lower-third burned in
     for (const [i, shot] of input.shots.entries()) {
       const name = `seg-${String(i + 1).padStart(3, '0')}.mp4`;
       const local = `in-${i}.mp4`;
@@ -177,7 +171,7 @@ export async function composeReel(input: ComposeInput): Promise<{ video: Buffer;
       segments.push(name);
     }
 
-    // Closing card: where to buy.
+    // Closing card: where to buy
     segments.push(
       await card(dir, 'seg-999.mp4', {
         seconds: input.outroSec,
@@ -192,8 +186,8 @@ export async function composeReel(input: ComposeInput): Promise<{ video: Buffer;
       }),
     );
 
-    // Every segment now shares a codec and shape, so joining them needs no second encode.
-    // The names are ours and contain no quotes, so the list file is safe as written.
+    // Every segment shares a codec and shape, so joining needs no second encode.
+    // The names are ours and quote-free, so the list file is safe as written
     await fs.writeFile(path.join(dir, 'segments.txt'), segments.map((s) => `file '${s}'`).join('\n'), 'utf8');
     await run(['-y', '-f', 'concat', '-safe', '0', '-i', 'segments.txt', '-c', 'copy', '-movflags', '+faststart', 'reel.mp4'], dir);
 
@@ -206,11 +200,11 @@ export async function composeReel(input: ComposeInput): Promise<{ video: Buffer;
   }
 }
 
-/** Writes each caption to its own small file, so drawtext never parses brand-supplied punctuation. */
+// One small file per caption, so drawtext never parses brand punctuation
 class TextWriter {
   private n = 0;
   constructor(private readonly dir: string) {}
-  /** Returns the relative filename, or null when there is nothing to draw. */
+  // The relative filename, or null when there's nothing to draw
   async write(value: string): Promise<string | null> {
     const clean = value.replace(/[\r\n]+/g, ' ').trim().slice(0, 80);
     if (!clean) return null;
@@ -220,7 +214,7 @@ class TextWriter {
   }
 }
 
-/** One outfit: filled to 1080x1920 with its name and price along the bottom. */
+// One outfit filled to 1080x1920 with its name and price along the bottom
 async function normalizeShot(
   dir: string,
   out: string,
@@ -249,7 +243,7 @@ async function normalizeShot(
   }
   const chain = [FIT, ...overlays].join(',');
   await run(
-    // A trim is a plain output duration: a number we computed, never anything the brand typed.
+    // The trim is a number we computed, never brand input
     ['-y', '-i', input, ...SILENT_AUDIO, '-filter_complex', `[0:v]${chain}[v]`, '-map', '[v]', '-map', '1:a', '-shortest', ...(trimSec ? ['-t', trimSec.toFixed(1)] : []), ...ENCODE, out],
     dir,
   );
@@ -257,7 +251,7 @@ async function normalizeShot(
 
 type CardLine = { file: string | null; size: number; y: string; alpha?: number };
 
-/** A plain brand card: solid colour, optional logo, one or two lines of text. */
+// Solid colour, optional logo, one or two lines of text
 async function card(
   dir: string,
   out: string,

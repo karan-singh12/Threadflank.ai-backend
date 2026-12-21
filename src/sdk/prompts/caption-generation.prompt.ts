@@ -5,7 +5,6 @@ export interface CaptionPromptInput {
   tone?: string;
 }
 
-/** v1 — social caption generation for a garment / brand drop. */
 export function captionGenerationPrompt(input: CaptionPromptInput): string {
   const tone = input.tone || 'stylish, concise, editorial';
   return [

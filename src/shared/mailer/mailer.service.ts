@@ -4,10 +4,7 @@ import { isEmailConfigured, sendEmail, verifyEmailTransport, type SendEmailInput
 
 export type SendMailInput = SendEmailInput;
 
-/**
- * Nest wrapper around the nodemailer util in common/utils/email.util.ts, reused by
- * admin-auth (password reset), email-templates (preview/send-test) and user auth.
- */
+// Nest wrapper around common/utils/email.util.ts
 @Injectable()
 export class MailerService implements OnModuleInit {
   constructor(private readonly logger: AppLogger) {}
@@ -18,7 +15,7 @@ export class MailerService implements OnModuleInit {
       return;
     }
 
-    // Check the SMTP login at startup so a wrong password shows in the logs, not on a user's signup.
+    // Check the SMTP login at startup, so a wrong password shows in the logs and not on a signup
     verifyEmailTransport().then(
       () => this.logger.info('MailerService', 'SMTP connection verified'),
       (error) => this.logger.error('MailerService', 'SMTP connection check failed', error),

@@ -4,13 +4,9 @@ import { GenerateRequest, GenerateResponse, GenerateChunk } from './provider.typ
 import { toBindableTools, normalizeToolCalls, normalizeContent } from './tool-format.util';
 import { withRetry } from './retry.util';
 
-/**
- * Current Claude models (Opus 5, Sonnet 5, Fable, Opus 4.7/4.8) reject
- * temperature/top_p/top_k with a 400 and pick their own (adaptive) thinking
- * when `thinking` is omitted. @langchain/anthropic 0.3 always sends all four,
- * so for these models they are blanked out via invocationKwargs — undefined
- * keys are dropped when the request is serialised.
- */
+// Current Claude models reject temperature/top_p/top_k with a 400 and choose their own thinking.
+// @langchain/anthropic 0.3 always sends them, so they are set to undefined here,
+// which drops them from the request
 const NO_SAMPLING_MODELS = /^claude-(opus-5|opus-4-[78]|sonnet-5|fable|mythos)/;
 
 export class ClaudeProvider implements LLMProvider {
@@ -23,7 +19,7 @@ export class ClaudeProvider implements LLMProvider {
     const base = {
       apiKey: this.apiKey,
       model: request.model,
-      // Adaptive thinking spends output tokens too, so leave generous headroom.
+      // Adaptive thinking spends output tokens too, so leave headroom
       maxTokens: request.maxTokens ?? 16000,
     };
     if (NO_SAMPLING_MODELS.test(request.model)) {
@@ -45,8 +41,8 @@ export class ClaudeProvider implements LLMProvider {
         request.messages.map((m) => ({ role: m.role, content: m.content })),
       );
 
-      // A declined request comes back as HTTP 200 with no usable content. Failing here
-      // lets the ModelRouter hand the task to the next provider in the chain.
+      // A declined request comes back as 200 with no usable content.
+      // Failing here lets the router hand it to the next provider
       if (response.response_metadata?.stop_reason === 'refusal') {
         throw new Error('Claude declined the request (stop_reason: refusal)');
       }

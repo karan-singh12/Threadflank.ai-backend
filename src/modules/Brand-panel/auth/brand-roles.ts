@@ -1,24 +1,19 @@
 import { BrandAccountRole } from '@prisma/client';
 
-/**
- * What each brand role may do, decided from the route alone so every /brand/* endpoint is covered
- * by the guard without per-controller annotations.
- *
- *   OWNER    everything, including billing and the team
- *   MANAGER  everything except billing and the team (those endpoints check for the owner themselves)
- *   CONTENT  creates and edits content: catalog, AI Studio, launches, store page, community, campaign picks
- *   ANALYST  read-only, including deep insights, payment history and invoices
- *   VIEWER   read-only, without deep insights or billing
- *
- * Every role may manage its own sign-in (change password, see itself).
- */
+// Role permissions, decided from the route so every /brand/* endpoint is covered by the guard.
+//   OWNER    everything, including billing and the team
+//   MANAGER  everything except billing and the team
+//   CONTENT  creates and edits content: catalog, AI Studio, launches, store page, community, campaigns
+//   ANALYST  read-only, including deep insights, payments and invoices
+//   VIEWER   read-only, without deep insights or billing
+// Every role can manage its own sign-in
 
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-/** Areas (the first path segment after /brand/) a CONTENT member may change. */
+// Areas (the first path segment after /brand/) a CONTENT member may change
 const CONTENT_WRITABLE = new Set(['catalog', 'ai-studio', 'drops', 'store', 'community', 'campaigns', 'upload', 'taxonomy']);
 
-/** Areas only some roles may even read. */
+// Areas only some roles may even read
 const VIEWER_HIDDEN = ['billing', 'analytics/insights', 'analytics/missed-pieces'];
 const CONTENT_HIDDEN = ['billing'];
 
@@ -30,11 +25,11 @@ export const ROLE_LABELS: Record<BrandAccountRole, string> = {
   VIEWER: 'Viewer',
 };
 
-/** The roles an owner can give a teammate. */
+// The roles an owner can give a teammate
 export const ASSIGNABLE_ROLES = ['MANAGER', 'CONTENT', 'ANALYST', 'VIEWER'] as const;
 export type AssignableRole = (typeof ASSIGNABLE_ROLES)[number];
 
-/** "/api/brand/catalog/abc?x=1" → "catalog/abc". Empty when the path is not under /brand/. */
+// "/api/brand/catalog/abc?x=1" → "catalog/abc". Empty when the path is not under /brand/
 export function brandArea(url: string): string {
   const path = url.split('?')[0];
   const at = path.indexOf('/brand/');
@@ -43,7 +38,7 @@ export function brandArea(url: string): string {
 
 const under = (area: string, prefix: string) => area === prefix || area.startsWith(prefix + '/');
 
-/** Null when allowed, or the message to refuse with. */
+// Null when allowed, or the message to refuse with
 export function roleRefusal(role: BrandAccountRole, method: string, url: string): string | null {
   const area = brandArea(url);
   // Everyone manages their own sign-in.

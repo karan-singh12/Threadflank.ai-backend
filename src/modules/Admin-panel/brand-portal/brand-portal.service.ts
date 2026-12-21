@@ -26,7 +26,7 @@ const ACCOUNT_SELECT = {
   createdAt: true,
 } satisfies Prisma.BrandAccountSelect;
 
-/** Admin-side management of brands that signed up through the brand panel. */
+// Admin management of brands that signed up through the brand panel
 @Injectable()
 export class BrandPortalService {
   constructor(
@@ -41,7 +41,7 @@ export class BrandPortalService {
     private readonly analytics: BrandAnalyticsService,
   ) {}
 
-  /** Brands with a portal login, limited to the ones a BRAND_MANAGER is assigned to. */
+  // Brands with a portal login, limited to a BRAND_MANAGER's own brands
   private async baseWhere(admin: AuthenticatedAdmin): Promise<Prisma.BrandWhereInput> {
     const scoped = await this.access.scopedBrandIds(admin);
     return { isDeleted: false, accounts: { some: {} }, ...(scoped ? { id: { in: scoped } } : {}) };
@@ -110,7 +110,7 @@ export class BrandPortalService {
 
   async catalogOf(id: string, admin: AuthenticatedAdmin, q: CatalogPageQueryDto = {}) {
     await this.getBrand(id, admin);
-    // Always paged: a brand can have hundreds of pieces and the admin screen only shows a screenful.
+    // Always paged, a brand can have hundreds of pieces
     return this.catalog.findPage(id, { limit: 24, ...q });
   }
 
@@ -162,7 +162,7 @@ export class BrandPortalService {
     });
 
     if (!approve) {
-      // Cut off sessions immediately; the brand can no longer refresh tokens.
+      // End sessions now, the brand can no longer refresh tokens
       await this.prisma.brandRefreshToken.updateMany({
         where: { revokedAt: null, brandAccount: { brandId: id } },
         data: { revokedAt: new Date() },
@@ -180,7 +180,7 @@ export class BrandPortalService {
     return updated;
   }
 
-  /** Staff top-up or correction of a brand's AI credits. Guarded like spending, so a render racing this can't lose or double credits. */
+  // Staff top-up or correction of AI credits. Guarded like spending, so a racing render can't lose or double credits
   async adjustCredits(id: string, dto: AdjustCreditsDto, admin: AuthenticatedAdmin) {
     if ((dto.delta === undefined) === (dto.set === undefined)) throw new BadRequestException('Send either "delta" or "set", not both.');
     const brand = await this.getBrand(id, admin);
@@ -207,7 +207,7 @@ export class BrandPortalService {
     return { id: accountId, isActive };
   }
 
-  /** For when the verification email never arrives (e.g. SMTP down): staff confirm the inbox by hand. */
+  // For when the verification email never arrives, staff confirm the inbox by hand
   async verifyAccountEmail(id: string, accountId: string, admin: AuthenticatedAdmin) {
     await this.getBrand(id, admin);
     const account = await this.prisma.brandAccount.findFirst({ where: { id: accountId, brandId: id } });
@@ -217,7 +217,7 @@ export class BrandPortalService {
     return { id: accountId, emailVerified: true };
   }
 
-  /** Best effort: a mail failure must not undo the decision. */
+  // Best effort, a mail failure must not undo the decision
   private notify(to: string[], brandName: string, action: VerificationAction, reason?: string) {
     const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
     const name = esc(brandName);

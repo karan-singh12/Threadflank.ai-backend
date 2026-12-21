@@ -90,8 +90,8 @@ export class CmsService {
 
     await this.audit.log({ adminUserId: admin.adminUserId, action: 'CONTENT_BLOCK_PUBLISHED', entityType: 'ContentBlock', entityId: id });
 
-    // Best-effort RAG ingestion so published CMS content becomes queryable via
-    // sdk.ragQuery() (e.g. an FAQ assistant). Never blocks publishing.
+    // Best effort RAG ingestion so published content can be queried (e.g. an FAQ assistant).
+    // Never blocks publishing
     try {
       const text = typeof block.body === 'string' ? block.body : JSON.stringify(block.body);
       await this.sdk.ingestDocument(
@@ -116,7 +116,7 @@ export class CmsService {
     return updated;
   }
 
-  /** Best-effort: unpublished or deleted content must stop showing up in RAG answers. */
+  // Best effort, unpublished or deleted content must stop showing up in RAG answers
   private async dropFromRag(id: string) {
     try {
       await this.sdk.removeDocument('content-block', id, 'cms');

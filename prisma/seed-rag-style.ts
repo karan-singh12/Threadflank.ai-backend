@@ -4,11 +4,8 @@ import { VectorStoreClient } from '../src/sdk/rag/store/vector-store.client';
 import { EmbedPipeline } from '../src/sdk/rag/ingestion/embed-pipeline';
 import { STYLE_GUIDE_NAMESPACE, styleGuideDocuments } from '../src/sdk/rag/knowledge/style-guide';
 
-/**
- * Indexes the Occasion Planner style guide (src/sdk/rag/knowledge/style-guide.ts)
- * into Pinecone, namespace "style". Re-run after editing the guide. Safe to
- * re-run: each entry's old chunks are replaced.
- */
+// Indexes the Occasion Planner style guide into Pinecone (namespace "style").
+// Re-run after editing the guide, each entry's old chunks are replaced
 async function main() {
   const pipeline = new EmbedPipeline(new ClientFactory(), new VectorStoreClient());
   const docs = styleGuideDocuments();

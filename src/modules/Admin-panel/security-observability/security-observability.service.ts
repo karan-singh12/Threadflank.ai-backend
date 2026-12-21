@@ -12,25 +12,25 @@ import {
 
 const MAX_MEMORY_EVENTS = 500;
 
-// ─── Enforcement tuning (all overridable via env) ────────────────────────────
+// Enforcement tuning, all overridable via env
 const envInt = (name: string, fallback: number) => {
   const n = parseInt(process.env[name] ?? "", 10);
   return Number.isFinite(n) && n > 0 ? n : fallback;
 };
 const ENFORCE = (process.env.SECURITY_ENFORCE ?? "false") !== "false";
-/** Hard ceiling for ANY request from one IP (matched or not), per minute. */
+// Hard ceiling for any request from one IP, per minute
 const HARD_RATE_LIMIT_PER_MIN = envInt("SECURITY_HARD_RATE_LIMIT", 300);
-/** Strike points within STRIKE_WINDOW_MS that trigger an automatic ban. */
+// Strike points within STRIKE_WINDOW_MS that trigger a ban
 const BAN_THRESHOLD = envInt("SECURITY_BAN_THRESHOLD", 20);
 const STRIKE_WINDOW_MS = envInt("SECURITY_STRIKE_WINDOW_MIN", 10) * 60_000;
-/** Escalating ban length by repeat offense: 1h → 24h → 7d. */
+// Ban length grows with each offense: 1h, 24h, 7d
 const BAN_DURATIONS_MS = [3_600_000, 86_400_000, 7 * 86_400_000];
 const MAX_TRACKED_IPS = 20_000;
 const ALLOWLIST = new Set(
   (process.env.SECURITY_IP_ALLOWLIST ?? "").split(",").map((s) => s.trim()).filter(Boolean)
 );
 
-/** Strike points per detected category. Body-only matches score low to limit false-positive bans. */
+// Strike points per category. Body-only matches score low to limit false bans
 const STRIKE_WEIGHTS: Record<ThreatCategory, number> = {
   ENV_PROBE: 10,
   VCS_PROBE: 10,
@@ -44,7 +44,7 @@ const STRIKE_WEIGHTS: Record<ThreatCategory, number> = {
   SUSPICIOUS_USER_AGENT: 1,
 };
 
-// High-speed regex detectors
+// Detectors
 const PATTERNS = {
   SQLI: /(\b(union\s+select|select\s+.*\s+from|insert\s+into|update\s+.*\s+set|delete\s+from|drop\s+table|alter\s+table|create\s+table|information_schema|waitfor\s+delay|sleep\s*\(\s*\d+\s*\)|benchmark\s*\()\b|['")]\s*--(\s|$)|;\s*--|'\s*or\s*'1'='1|"\s*or\s*"1"="1|'\s*or\s*1=1|"\s*or\s*1=1|\b1=1\b)/i,
   ENV_SECRETS: /(\/\.env|\.env\b|\/\.aws|\/\.ssh|\/\.config\/|\/\.docker|\/\.npmrc|\/\.htpasswd|\/id_rsa|\/(service-?account|sa|key|keyfile|credentials?|secrets?|firebase[\w-]*|gcp[\w-]*|google[\w-]*|aws[\w-]*|application_default_credentials)\.(json|ya?ml|txt|env)\b|\/(config|settings|appsettings|database|docker-compose)\.(json|ya?ml|php|ini|env)\b|\/aws\/\.env|\/docker\/\.env)/i,
@@ -61,16 +61,15 @@ const PATTERNS = {
 export class SecurityObservabilityService implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(SecurityObservabilityService.name);
 
-  // In-memory ring buffer of recent suspicious events
+  // Recent suspicious events, newest first
   private events: SecurityEvent[] = [];
 
-  // IP sliding window request tracker (ip -> { count, firstSeen })
+  // ip -> { count, firstSeen }
   private ipWindows = new Map<string, { count: number; firstSeen: number }>();
 
-  // IP to Threat Stats tracker (ip -> { count, lastSeen, categories: Set })
+  // ip -> { count, lastSeen, categories }
   private ipThreatStats = new Map<string, { count: number; lastSeen: string; topCategory: ThreatCategory }>();
 
-  // Category counts
   private categoryCounts: Record<ThreatCategory, number> = {
     ENV_PROBE: 0,
     VCS_PROBE: 0,
@@ -87,15 +86,15 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
   private totalRecordedThreats = 0;
   private totalBlockedRequests = 0;
 
-  // Active bans (ip -> ban) and offense history that survives expiry so repeat offenders escalate
+  // Active bans, plus offense history that outlives them so repeat offenders escalate
   private bans = new Map<string, BannedIp>();
   private offenseCounts = new Map<string, number>();
-  // Strike points inside the sliding STRIKE_WINDOW_MS (ip -> { points, windowStart })
+  // ip -> { points, windowStart } inside STRIKE_WINDOW_MS
   private strikes = new Map<string, { points: number; windowStart: number }>();
-  // Hard per-IP request ceiling, counted for every request including unmatched routes
+  // Counts every request, including unmatched routes
   private hardRate = new Map<string, { count: number; windowStart: number }>();
 
-  // Counters not yet flushed to security_daily_stats, and bans/ban-hit counts not yet saved
+  // Counters and bans not yet saved to the database
   private pendingStat = { threats: 0, blockedRequests: 0, bansIssued: 0, categories: {} as Record<string, number> };
   private dirtyBans = new Set<string>();
   private timers: NodeJS.Timeout[] = [];
@@ -103,12 +102,12 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
   constructor(private readonly prisma: PrismaService) {}
 
   async onModuleInit(): Promise<void> {
-    // Sweep expired state so the maps cannot grow without bound under a distributed scan
+    // Sweep expired state so the maps can't grow without bound during a distributed scan
     this.timers.push(setInterval(() => this.sweep(), 60_000));
     this.timers.push(setInterval(() => void this.flush(), 30_000));
     this.timers.forEach((t) => t.unref());
 
-    // Restore bans so a deploy/restart doesn't hand the attacker a clean slate
+    // Restore bans so a restart doesn't give an attacker a clean slate
     try {
       const rows = await this.prisma.blockedIp.findMany({ where: { active: true, expiresAt: { gt: new Date() } } });
       for (const r of rows) {
@@ -123,7 +122,7 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
         });
         this.offenseCounts.set(r.ip, r.offenses);
       }
-      // Offense history for IPs whose bans already expired, so repeat offenders still escalate
+      // History for IPs whose bans expired, so repeat offenders still escalate
       const past = await this.prisma.blockedIp.findMany({ where: { expiresAt: { lte: new Date() } }, select: { ip: true, offenses: true } });
       for (const r of past) if (!this.offenseCounts.has(r.ip)) this.offenseCounts.set(r.ip, r.offenses);
       if (rows.length) this.logger.log(`Restored ${rows.length} active IP ban(s) from database`);
@@ -137,7 +136,7 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
     await this.flush();
   }
 
-  /** Writes pending counters + changed bans to the DB. Never throws. */
+  // Saves pending counters and changed bans. Never throws
   private async flush(): Promise<void> {
     const stat = this.pendingStat;
     this.pendingStat = { threats: 0, blockedRequests: 0, bansIssued: 0, categories: {} };
@@ -176,7 +175,7 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
         await this.prisma.blockedIp.upsert({ where: { ip }, create: { ip, ...data }, update: data });
       }
     } catch (err) {
-      // Put the counters back so a transient DB error doesn't lose them
+      // Put the counters back so a DB blip doesn't lose them
       this.pendingStat.threats += stat.threats;
       this.pendingStat.blockedRequests += stat.blockedRequests;
       this.pendingStat.bansIssued += stat.bansIssued;
@@ -186,12 +185,10 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
     }
   }
 
-  // ─── Enforcement ───────────────────────────────────────────────────────────
+  // Enforcement
 
-  /**
-   * Called from a Fastify onRequest hook, before routing, auth or body parsing.
-   * Cheap O(1) map lookups only. Returns the status to reject with, or null to allow.
-   */
+  // Runs in onRequest, before routing, auth or body parsing, so only cheap map lookups.
+  // Returns the status to reject with, or null to allow
   checkRequest(ip: string): { status: 403 | 429; retryAfterSec: number } | null {
     if (!ENFORCE || isPrivateIp(ip) || ALLOWLIST.has(ip)) return null;
 
@@ -218,7 +215,7 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
     if (bucket.count > HARD_RATE_LIMIT_PER_MIN) {
       this.totalBlockedRequests++;
       this.pendingStat.blockedRequests++;
-      // Sustained flooding earns a ban; the first overflow only gets a 429
+      // Sustained flooding earns a ban, the first overflow only gets a 429
       if (bucket.count === HARD_RATE_LIMIT_PER_MIN * 2) {
         this.addStrike(ip, STRIKE_WEIGHTS.RATE_LIMIT_SPIKE * 2, "RATE_LIMIT_SPIKE", "Sustained request flooding");
       }
@@ -227,7 +224,7 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
     return null;
   }
 
-  /** Adds strike points; bans the IP once the windowed total crosses BAN_THRESHOLD. */
+  // Bans the IP once the windowed total crosses BAN_THRESHOLD
   private addStrike(ip: string, points: number, category: ThreatCategory, reason: string): void {
     if (!ENFORCE || isPrivateIp(ip) || ALLOWLIST.has(ip) || this.bans.has(ip)) return;
     const now = Date.now();
@@ -286,32 +283,29 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
     for (const [ip, b] of this.bans) if (new Date(b.expiresAt).getTime() <= now) this.bans.delete(ip);
     for (const [ip, s] of this.strikes) if (now - s.windowStart > STRIKE_WINDOW_MS) this.strikes.delete(ip);
     for (const [ip, h] of this.hardRate) if (now - h.windowStart >= 60_000) this.hardRate.delete(ip);
-    // Offense history must outlive bans so repeat offenders escalate; only trim when oversized
+    // Offense history must outlive bans, only trim it when oversized
     if (this.offenseCounts.size > MAX_TRACKED_IPS) this.offenseCounts.clear();
     if (this.ipThreatStats.size > MAX_TRACKED_IPS) this.ipThreatStats.clear();
   }
 
-  /**
-   * Passive inspection of every request finishing through Fastify onResponse.
-   * Completely non-blocking and safe.
-   */
+  // Passive inspection after each response, never blocks or throws
   async recordRequest(telemetry: IncomingRequestTelemetry): Promise<void> {
     try {
       const { ip, method, url, statusCode, responseTime, userAgent, query, body } = telemetry;
       const now = new Date();
       const nowIso = now.toISOString();
 
-      // Already-banned traffic was rejected in onRequest; don't re-log or re-score it
+      // Banned traffic was already rejected in onRequest
       if (statusCode === 403 && this.bans.has(ip)) return;
 
-      // Rate limit monitoring (requests per minute per IP)
+      // Requests per minute per IP
       const currentMinute = Math.floor(Date.now() / 60000);
       const rateKey = `${ip}:${currentMinute}`;
       const rateData = this.ipWindows.get(rateKey) || { count: 0, firstSeen: Date.now() };
       rateData.count++;
       this.ipWindows.set(rateKey, rateData);
 
-      // Clean rate window every ~100 hits
+      // Clean the window every ~100 hits
       if (this.ipWindows.size > 2000) {
         const threshold = Date.now() - 120000;
         for (const [k, v] of this.ipWindows.entries()) {
@@ -319,20 +313,19 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
         }
       }
 
-      // Check for threat categories
       const threat = this.detectThreat(method, url, query, body, userAgent, rateData.count);
       if (!threat) {
-        // Unknown-path guessing: a handful of 404s is normal, dozens is a directory scanner
+        // A few 404s are normal, dozens is a directory scanner
         if (statusCode === 404) {
           this.addStrike(ip, 1, "WORDPRESS_SCAN", "Excessive 404s (path scanning)");
         }
-        return; // Normal benign request
+        return;
       }
 
       const { category, severity, reason, payloadSnippet } = threat;
 
-      // Only score probes that did not hit a real route, so a legit 2xx user is not
-      // penalised by a loose body-regex false positive.
+      // Only score probes that missed a real route, so a real user isn't
+      // penalised for a loose body-regex match
       const isProbeStatus = statusCode >= 400 || ["ENV_PROBE", "VCS_PROBE", "PATH_TRAVERSAL", "MALICIOUS_PAYLOAD"].includes(category);
       if (isProbeStatus) {
         this.addStrike(ip, STRIKE_WEIGHTS[category], category, `${category}: ${reason}`);
@@ -355,36 +348,29 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
         action: nowBanned ? "BLOCKED" : "OBSERVED",
       };
 
-      // Add to in-memory buffer (newest first)
       this.events.unshift(event);
       if (this.events.length > MAX_MEMORY_EVENTS) {
         this.events.pop();
       }
 
-      // Update counters
       this.totalRecordedThreats++;
       this.pendingStat.threats++;
       this.pendingStat.categories[category] = (this.pendingStat.categories[category] || 0) + 1;
       this.categoryCounts[category] = (this.categoryCounts[category] || 0) + 1;
 
-      // Update IP threat stats
       const ipStat = this.ipThreatStats.get(ip) || { count: 0, lastSeen: nowIso, topCategory: category };
       ipStat.count++;
       ipStat.lastSeen = nowIso;
       ipStat.topCategory = category;
       this.ipThreatStats.set(ip, ipStat);
 
-      // Asynchronously record into Prisma TrafficLog table
       this.persistToTrafficLog(telemetry, event).catch(() => {});
     } catch (err) {
-      // Security observer should never throw or break request flow
+      // must never break the request
       this.logger.debug(`Error in security analysis: ${err}`);
     }
   }
 
-  /**
-   * Fast rule-based detector
-   */
   private detectThreat(
     method: string,
     url: string,
@@ -396,7 +382,7 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
     const rawTarget = url + (query ? " " + JSON.stringify(query) : "");
     const bodyStr = body ? (typeof body === "object" ? JSON.stringify(body) : String(body)) : "";
 
-    // 1. Env & Secrets probe
+    // Env and secrets probe
     if (PATTERNS.ENV_SECRETS.test(url)) {
       return {
         category: "ENV_PROBE",
@@ -406,7 +392,7 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
       };
     }
 
-    // 2. VCS Source Control probe
+    // Source control probe
     if (PATTERNS.VCS.test(url)) {
       return {
         category: "VCS_PROBE",
@@ -416,7 +402,7 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
       };
     }
 
-    // 3. WordPress / CMS scanner
+    // WordPress and CMS scanners
     if (PATTERNS.WORDPRESS_CMS.test(url)) {
       return {
         category: "WORDPRESS_SCAN",
@@ -426,7 +412,7 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
       };
     }
 
-    // 4. SQL Injection in URL/Query or Body
+    // SQL injection in URL, query or body
     if (PATTERNS.SQLI.test(rawTarget)) {
       return {
         category: "SQL_INJECTION",
@@ -444,7 +430,7 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
       };
     }
 
-    // 5. Malicious Bot payload (e.g. {"need_fuck":"yes"})
+    // Known bot payloads
     if (bodyStr && PATTERNS.BOT_PAYLOAD.test(bodyStr)) {
       return {
         category: "MALICIOUS_PAYLOAD",
@@ -454,7 +440,7 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
       };
     }
 
-    // 6. Path Traversal
+    // Path traversal
     if (PATTERNS.PATH_TRAVERSAL.test(rawTarget)) {
       return {
         category: "PATH_TRAVERSAL",
@@ -464,7 +450,7 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
       };
     }
 
-    // 7. XSS Attempt
+    // XSS
     if (PATTERNS.XSS.test(rawTarget) || (bodyStr && PATTERNS.XSS.test(bodyStr))) {
       return {
         category: "XSS_ATTEMPT",
@@ -474,7 +460,7 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
       };
     }
 
-    // 8. Command Injection
+    // Command injection
     if (PATTERNS.COMMAND_INJECTION.test(rawTarget) || (bodyStr && PATTERNS.COMMAND_INJECTION.test(bodyStr))) {
       return {
         category: "COMMAND_INJECTION",
@@ -484,7 +470,7 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
       };
     }
 
-    // 9. Rate limit burst
+    // Rate burst
     if (reqCountThisMinute > 60) {
       return {
         category: "RATE_LIMIT_SPIKE",
@@ -494,7 +480,7 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
       };
     }
 
-    // 10. Automated hacking tool User Agent
+    // Hacking tool user agents
     if (userAgent && PATTERNS.BOT_USER_AGENT.test(userAgent)) {
       return {
         category: "SUSPICIOUS_USER_AGENT",
@@ -507,9 +493,6 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
     return null;
   }
 
-  /**
-   * Persist threat event to DB TrafficLog
-   */
   private async persistToTrafficLog(
     telemetry: IncomingRequestTelemetry,
     event: SecurityEvent
@@ -530,13 +513,11 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
         },
       });
     } catch {
-      // In case DB is busy, in-memory buffer still has it
+      // DB busy, the in-memory buffer still has it
     }
   }
 
-  /**
-   * Metrics for the Admin Panel Dashboard
-   */
+  // Live metrics for the admin dashboard
   getMetrics(): SecurityMetrics {
     const oneHourAgo = Date.now() - 3600000;
     const todayMidnight = new Date();
@@ -550,7 +531,6 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
       (e) => new Date(e.timestamp).getTime() >= todayMidnight.getTime()
     ).length;
 
-    // Top Attacking IPs sorted by count
     const topAttackingIps = Array.from(this.ipThreatStats.entries())
       .map(([ip, data]) => ({
         ip,
@@ -574,10 +554,7 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
     };
   }
 
-  /**
-   * Durable totals ("how many bots did we stop"), unlike getMetrics which resets on restart.
-   * Unflushed in-memory counters are added so the numbers are current to the request.
-   */
+  // Durable totals, unlike getMetrics which resets on restart. Unsaved counters are added in
   async getStats(days = 14) {
     const since = new Date(Date.now() - days * 86_400_000);
     const todayKey = new Date().toISOString().slice(0, 10);
@@ -618,9 +595,6 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
     };
   }
 
-  /**
-   * Filtered / Paginated events list
-   */
   getEvents(filter?: { category?: ThreatCategory; ip?: string; search?: string; limit?: number }) {
     let result = [...this.events];
 
@@ -648,9 +622,6 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
     };
   }
 
-  /**
-   * Clear in-memory event buffer if admin desires
-   */
   clearBuffer(): { message: string } {
     this.events = [];
     this.totalRecordedThreats = 0;
@@ -662,4 +633,3 @@ export class SecurityObservabilityService implements OnModuleInit, OnApplication
     return { message: "Security observation buffer reset successfully" };
   }
 }
-

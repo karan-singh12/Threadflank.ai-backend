@@ -57,7 +57,7 @@ export class BrandCreatorsController {
   }
 }
 
-/** The creator's side, in the shopper app. */
+// The creator's side, in the shopper app
 @ApiTags('Creator collabs')
 @ApiBearerAuth()
 @UseGuards(AuthGuard)
@@ -95,7 +95,7 @@ export class CreatorCollabsController {
 export class CreatorLinksController {
   constructor(private readonly creators: CreatorsService) {}
 
-  /** POST because it counts a visit. */
+  // POST because it counts a visit
   @Post(':code')
   @HttpCode(HttpStatus.OK)
   @UseGuards(OptionalAuthGuard)

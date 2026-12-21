@@ -10,12 +10,8 @@ export interface AuditLogInput {
   ip?: string | null;
 }
 
-/**
- * Writes AdminAuditLog rows for admin-panel actions (auth events and every
- * CRUD create/update/delete/publish call). Fire-and-forget from the caller's
- * perspective — failures are logged, never thrown, so audit logging can
- * never break the underlying admin action.
- */
+// Writes AdminAuditLog rows for admin actions. Failures are logged, never thrown,
+// so audit logging can never break the action itself
 @Injectable()
 export class AuditLogService {
   constructor(private readonly prisma: PrismaService) {}
@@ -33,7 +29,7 @@ export class AuditLogService {
         },
       });
     } catch {
-      // Audit logging is best-effort; never blocks the primary action.
+      // best effort, never blocks the action
     }
   }
 }

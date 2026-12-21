@@ -19,7 +19,6 @@ export class MultipartInterceptor implements NestInterceptor {
     const ctx = context.switchToHttp();
     const req = ctx.getRequest();
 
-    // handleMultipart returns a Promise, we convert it to an observable using from()
     return from(this.uploadsService.handleMultipart(req)).pipe(
       switchMap(() => next.handle()),
     );

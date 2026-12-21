@@ -10,18 +10,15 @@ const SLOTS = ['upper_body', 'lower_body', 'dresses'] as const;
 type Slot = (typeof SLOTS)[number];
 const SLOT_TEXT: Record<Slot, string> = { upper_body: 'top', lower_body: 'bottom', dresses: 'full-length outfit' };
 
-/** Try-ons a brand's widget may run per day (UTC), so a leaked key can't run up the image bill. */
+// Daily (UTC) try-on cap per brand, so a leaked key can't run up the image bill
 const dailyLimit = () => Math.max(1, Number(process.env.WIDGET_DAILY_LIMIT) || 300);
 
 export { isPublicHttpsUrl };
 
 const asDataUri = (buf: Buffer, mime: string) => `data:${mime};base64,${buf.toString('base64')}`;
 
-/**
- * The try-on behind the embeddable widget on a brand's own store. Anonymous shoppers, so: the
- * widget key and the page's origin are checked, the selfie is never stored (it only lives in
- * memory for the render), and each brand has a daily cap. Free for the shopper, as before.
- */
+// Try-on for the widget on a brand's own store. Shoppers are anonymous, so the widget key
+// and page origin are checked, the selfie is never stored, and each brand has a daily cap
 @Injectable()
 export class WidgetTryOnService {
   private readonly logger = new Logger(WidgetTryOnService.name);
@@ -33,7 +30,7 @@ export class WidgetTryOnService {
     @Inject(STORAGE_PROVIDER) private readonly storage: IStorageProvider,
   ) {}
 
-  /** Fetches the garment photo with a size cap and an image-only check. */
+  // Size-capped and image-only
   private async garment(url: string): Promise<string> {
     if (!isPublicHttpsUrl(url)) throw new BadRequestException('The product photo must be a public https:// image.');
     let res: Response;
@@ -79,7 +76,7 @@ export class WidgetTryOnService {
         images: [asDataUri(input.selfie, input.selfieType), garment],
         aspectRatio: '3:4',
       });
-      // Keep only the result (never the selfie), so the shopper's link keeps working.
+      // Keep only the result, never the selfie, so the shopper's link keeps working
       const buf = result.url.startsWith('data:') ? Buffer.from(result.url.split(',')[1] ?? '', 'base64') : Buffer.from(await (await fetch(result.url, { signal: AbortSignal.timeout(30_000) })).arrayBuffer());
       const saved = await this.storage.save({ buffer: buf, filename: `widget-${brand.brand.id}-${Date.now()}.png`, folder: 'widget-results', mimetype: 'image/png' });
       void session(true, { model: result.model, outputUrl: saved.url });

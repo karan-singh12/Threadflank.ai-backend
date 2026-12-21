@@ -12,7 +12,6 @@ export class UsersService {
     private readonly notificationsService: NotificationsService,
   ) {}
 
-
   async getProfile(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
@@ -77,7 +76,7 @@ export class UsersService {
       throw new BadRequestException("Target identifier is required");
     }
 
-    // Find target user by username or email
+    // Username or email
     const targetUser = await this.prisma.user.findFirst({
       where: {
         OR: [
@@ -95,13 +94,13 @@ export class UsersService {
       throw new BadRequestException(MESSAGES.user.cannotAddSelf);
     }
 
-    // Find sender info to send in notification payload
+    // Sender info for the notification
     const sender = await this.prisma.user.findUnique({
       where: { id: senderId },
       select: { id: true, email: true, username: true, avatar: true },
     });
 
-    // Check if friendship relationship already exists in either direction
+    // Existing friendship in either direction
     const existingFriendship = await this.prisma.friendship.findFirst({
       where: {
         OR: [
@@ -118,13 +117,12 @@ export class UsersService {
         if (existingFriendship.senderId === senderId) {
           throw new BadRequestException(MESSAGES.friendship.pendingRequest);
         } else {
-          // If the other user already sent a request, accept it automatically!
+          // They already sent us a request, accept it
           const updated = await this.prisma.friendship.update({
             where: { id: existingFriendship.id },
             data: { status: FriendshipStatus.ACCEPTED },
           });
 
-          // Dispatch notification that request was accepted
           if (sender) {
             await this.notificationsService.sendFriendAcceptedNotification(targetUser.id, {
               friendship: updated,
@@ -136,13 +134,12 @@ export class UsersService {
           return { friendship: updated, friend: result, accepted: true };
         }
       } else if (existingFriendship.status === FriendshipStatus.REJECTED) {
-        // If it was rejected, we can reset it to PENDING
+        // A rejected request can be sent again
         const updated = await this.prisma.friendship.update({
           where: { id: existingFriendship.id },
           data: { senderId: senderId, receiverId: targetUser.id, status: FriendshipStatus.PENDING },
         });
 
-        // Dispatch notification of new pending request
         if (sender) {
           await this.notificationsService.sendFriendRequestNotification(targetUser.id, {
             friendship: updated,
@@ -155,7 +152,6 @@ export class UsersService {
       }
     }
 
-    // Create new pending friendship
     const newFriendship = await this.prisma.friendship.create({
       data: {
         senderId: senderId,
@@ -164,7 +160,6 @@ export class UsersService {
       },
     });
 
-    // Dispatch notification of new pending request
     if (sender) {
       await this.notificationsService.sendFriendRequestNotification(targetUser.id, {
         friendship: newFriendship,
@@ -229,7 +224,7 @@ export class UsersService {
       throw new NotFoundException(MESSAGES.friendship.notFound);
     }
 
-    // Only the receiver can accept or decline a pending request
+    // Only the receiver can accept or decline
     if (friendship.receiverId !== userId) {
       throw new BadRequestException(MESSAGES.friendship.notReceiver);
     }
@@ -244,14 +239,13 @@ export class UsersService {
     });
 
     if (status === FriendshipStatus.ACCEPTED) {
-      // Find receiver info to send in notification
       const receiver = await this.prisma.user.findUnique({
         where: { id: userId },
         select: { id: true, email: true, username: true, avatar: true },
       });
 
       if (receiver) {
-        // Notify original sender that their request was accepted
+        // Tell the sender it was accepted
         await this.notificationsService.sendFriendAcceptedNotification(friendship.senderId, {
           friendship: updatedFriendship,
           friend: receiver,
@@ -297,7 +291,7 @@ export class UsersService {
       },
     });
 
-    // Map friendships to friend objects (excluding current user)
+    // The other user of each friendship
     return friendships.map((f) => {
       const friend = f.senderId === userId ? f.receiver : f.sender;
       return {
@@ -333,7 +327,7 @@ export class UsersService {
   }
 
   async getFriendSuggestions(userId: string) {
-    // Find IDs of users who are already friends or have pending requests
+    // Already friends or pending
     const existingFriendships = await this.prisma.friendship.findMany({
       where: {
         OR: [
@@ -354,7 +348,6 @@ export class UsersService {
       excludedUserIds.add(f.receiverId);
     });
 
-    // Find all users not in the excluded set
     const suggestions = await this.prisma.user.findMany({
       where: {
         id: {
@@ -371,11 +364,8 @@ export class UsersService {
       take: APP_CONSTANTS.friends.suggestionsLimit,
     });
 
-    // Returned as-is, in the same shape as every other friend this API hands out. The web panel,
-    // the phone app and the brand panel all render a suggestion as a FriendUser and send the
-    // request by its username or email. They used to get `{ name, detail }` here instead, which
-    // none of them reads: the web panel crashed on the Suggested tab, and with no username or email
-    // to send, a suggested person could not be added from any client.
+    // Same FriendUser shape as every other friend list. The web panel, phone app and brand panel
+    // send the request by username or email, so a different shape breaks adding suggested people
     return suggestions;
   }
 }

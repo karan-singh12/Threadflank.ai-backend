@@ -1,11 +1,8 @@
 import { UsageInfo } from '../core/providers/provider.types';
 
-/**
- * Rough USD price list used to estimate spend per AiRequestLog row.
- * Token models: USD per 1M tokens. Per-run models (image/video): USD per call.
- * These are estimates for the dashboard, not billing. Override any entry with
- * AI_PRICE_OVERRIDES='{"gemini-2.5-flash":{"input":0.3,"output":2.5},"cuuupid/idm-vton":{"perRun":0.03}}'.
- */
+// Rough USD prices for the cost dashboard, not billing. Token models are per 1M tokens,
+// image and video models per call. Override with AI_PRICE_OVERRIDES, e.g.
+// '{"gemini-2.5-flash":{"input":0.3,"output":2.5},"cuuupid/idm-vton":{"perRun":0.03}}'
 type Price = { input?: number; output?: number; perRun?: number };
 
 const DEFAULT_PRICES: Record<string, Price> = {
@@ -27,7 +24,7 @@ const DEFAULT_PRICES: Record<string, Price> = {
   'meta-llama/llama-3.1-8b-instruct': { input: 0.02, output: 0.05 },
   'text-embedding-004': { input: 0.02 },
   'gemini-embedding-001': { input: 0.15 },
-  // Image engines used by Drape when Replicate isn't configured (per generated image).
+  // Image engines Drape uses when Replicate isn't configured, per image
   'gemini-2.5-flash-image': { perRun: 0.039 },
   'google/gemini-2.5-flash-image': { perRun: 0.039 },
   'gpt-image-1': { perRun: 0.063 },
@@ -52,11 +49,11 @@ function priceTable(): Record<string, Price> {
   return prices;
 }
 
-/** Strips a Replicate version hash ("owner/model:abc123") so it matches the table. */
+// "owner/model:abc123" becomes "owner/model"
 const baseModel = (model: string) => model.split(':')[0];
 
 export function estimateCostUsd(model: string, usage?: UsageInfo, runs = 1): number | null {
-  // OpenRouter's free tier (model ids ending in ":free") costs nothing.
+  // OpenRouter ":free" models cost nothing
   if (model.endsWith(':free')) return 0;
   const price = priceTable()[baseModel(model)];
   if (!price) return null;

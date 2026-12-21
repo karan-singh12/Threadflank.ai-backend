@@ -3,7 +3,7 @@ import { ModelRouter } from '../core/router/model-router';
 import { RouteOverride } from '../core/router/router.types';
 import { brandContentPrompt, BrandContentInput, CONTENT_SPECS } from '../prompts/brand-content.prompt';
 
-/** Pulls the options out of a model reply, tolerating code fences and stray prose around the JSON. */
+// Tolerates code fences and stray text around the JSON
 export function parseVariants(raw: string, max: number): string[] {
   const text = raw.replace(/```(?:json)?/gi, '').trim();
   const start = text.indexOf('{');
@@ -19,13 +19,13 @@ export function parseVariants(raw: string, max: number): string[] {
           .slice(0, max);
       }
     } catch {
-      /* fall through */
+      // not JSON, try the next shape
     }
   }
   return [];
 }
 
-/** Brand copywriter: prompt in, several editable options out. Routed as a "caption-generation" task. */
+// Brand copywriter, returns several editable options
 @Injectable()
 export class BrandContentChain {
   constructor(private readonly router: ModelRouter) {}

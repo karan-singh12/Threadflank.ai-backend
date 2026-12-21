@@ -4,7 +4,7 @@ import { TwinGenerateDto } from "./dto/twin-generate.dto";
 import { AuthGuard } from "../../../common/guards/auth.guard";
 import { CreditsService } from "../payments/credits.service";
 
-/** Your own selfie, body details and persistent twin (circle members keep theirs on the circle). */
+// Your own selfie, body details and twin. Circle members keep theirs on the circle
 @Controller("twin")
 @UseGuards(AuthGuard)
 export class TwinController {
@@ -13,11 +13,8 @@ export class TwinController {
     private readonly credits: CreditsService,
   ) {}
 
-  /**
-   * Builds the twin from a selfie: a clean portrait and a full-body photo, saved on the profile.
-   * The first build on an account is free, so it doesn't use up the free try-ons. After that each
-   * generated image costs 1 credit, taken first and given back if generation fails.
-   */
+  // The first build is free so it doesn't use up the free try-ons. After that each image
+  // costs 1 credit, taken first and refunded if generation fails
   @Post("generate")
   @UsePipes(new ValidationPipe({ whitelist: true, transform: true }))
   async generate(@Req() req: any, @Body() dto: TwinGenerateDto) {

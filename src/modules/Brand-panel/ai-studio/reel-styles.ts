@@ -1,24 +1,22 @@
 import { MOTION_PRESETS, type MotionPreset } from './video-presets';
 
-/**
- * A reel style decides the whole 30-45s film: which motion look each outfit gets, how the brand's
- * opening and closing cards look, and the pace. The brand picks one style, not one look per shot.
- */
+// A style decides the whole 30-45s film: each outfit's motion, the brand cards and the pace.
+// The brand picks one style, not a look per shot
 export interface ReelStyle {
   id: string;
   name: string;
   badge: string;
   description: string;
-  /** Motion looks cycled across the shots, in order. Falls back to the first preset that exists. */
+  // Motion looks cycled across the shots, in order. Falls back to the first preset that exists
   presetIds: string[];
-  /** Card background, as a hex colour ffmpeg understands. */
+  // Card background, as a hex colour ffmpeg understands
   cardColor: string;
-  /** Card text colour. */
+  // Card text colour
   inkColor: string;
-  /** Seconds for the opening and closing cards. */
+  // Seconds for the opening and closing cards
   introSec: number;
   outroSec: number;
-  /** The closing line, with {brand} and {site} filled in. */
+  // The closing line, with {brand} and {site} filled in
   outroLine: string;
 }
 
@@ -77,30 +75,24 @@ export const REEL_STYLE_IDS = REEL_STYLES.map((s) => s.id);
 
 export const findReelStyle = (id: string) => REEL_STYLES.find((s) => s.id === id);
 
-/** How many outfits a reel can hold. Five 8s shots plus cards lands around 45s. */
+// How many outfits a reel can hold. Five 8s shots plus cards lands around 45s
 export const MIN_SHOTS = 3;
 export const MAX_SHOTS = 5;
 
-/** The lengths a brand can ask for: Stories and ads, the Reels sweet spot, a full lookbook. */
+// The lengths a brand can ask for: Stories and ads, the Reels sweet spot, a full lookbook
 export { REEL_LENGTHS } from '../dto/brand-common.dto';
-/** A clip shorter than this reads as a flash, not an outfit. */
+// A clip shorter than this reads as a flash, not an outfit
 const MIN_CLIP_SEC = 2;
 
-/**
- * Seconds each outfit stays on screen so the whole reel lands on `targetSec`. Clips are trimmed,
- * never stretched, so a target the clips can't fill comes out shorter (the panel says so). No
- * target (0, older reels) keeps every clip at the engine's full length.
- */
+// Seconds per outfit so the reel lands on targetSec. Clips are trimmed, never stretched, so a
+// target they can't fill comes out shorter. No target (0, older reels) keeps full-length clips
 export function clipSecondsFor(targetSec: number, style: Pick<ReelStyle, 'introSec' | 'outroSec'>, shots: number, engineSec: number): number {
   if (!targetSec || shots < 1) return engineSec;
   const each = (targetSec - style.introSec - style.outroSec) / shots;
   return Math.max(MIN_CLIP_SEC, Math.min(engineSec, Math.round(each * 10) / 10));
 }
 
-/**
- * The motion look for shot `index` of this style. Styles name their looks, but the preset list is
- * the backend's own, so anything missing falls back rather than failing the whole reel.
- */
+// A missing preset falls back instead of failing the whole reel
 export function presetForShot(style: ReelStyle, index: number): MotionPreset {
   for (let i = 0; i < style.presetIds.length; i += 1) {
     const id = style.presetIds[(index + i) % style.presetIds.length];

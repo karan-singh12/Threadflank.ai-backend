@@ -15,7 +15,7 @@ const toPublicPack = (p: (typeof BRAND_PACKS)[number]) => ({
   featured: 'featured' in p ? p.featured : false,
 });
 
-/** Buying AI credits: packs, promo codes, a Razorpay order, and the payment history. */
+// Buying AI credits: packs, promo codes, a Razorpay order, and the payment history
 @Injectable()
 export class BrandBillingService {
   private readonly logger = new Logger(BrandBillingService.name);
@@ -41,7 +41,7 @@ export class BrandBillingService {
     };
   }
 
-  /** A friendly error for a code that cannot be used, so the panel can show it as is. */
+  // A friendly error for a code that cannot be used, so the panel can show it as is
   private async coupon(code: string | undefined) {
     const clean = code?.trim().toUpperCase();
     if (!clean) return null;
@@ -52,7 +52,7 @@ export class BrandBillingService {
     return c;
   }
 
-  /** A credit pack or a monthly plan, as one thing to price and sell. */
+  // A credit pack or a monthly plan, as one thing to price and sell
   private item(id: string): { id: string; packId: string; pricePaise: number; credits: number; label: string; plan?: boolean } | undefined {
     const pack = findPack(id);
     if (pack) return { id: pack.id, packId: pack.id, pricePaise: pack.pricePaise, credits: pack.credits, label: pack.name };
@@ -66,7 +66,7 @@ export class BrandBillingService {
     return { amount, credits: pack.credits + (c?.bonusCredits ?? 0) };
   }
 
-  /** What a pack would cost with a code, without creating anything. */
+  // What a pack would cost with a code, without creating anything
   async quote(packId: string, code?: string) {
     const pack = this.item(packId);
     if (!pack) throw new NotFoundException('That pack is not available.');
@@ -75,10 +75,7 @@ export class BrandBillingService {
     return { packId: pack.id, code: c?.code ?? null, percentOff: c?.percentOff ?? 0, bonusCredits: c?.bonusCredits ?? 0, price: amount / 100, originalPrice: pack.pricePaise / 100, credits };
   }
 
-  /**
-   * A runway slot this brand won and hasn't paid for, priced at its winning bid. Promo codes don't
-   * apply to auctions: the bid is the price the brand chose.
-   */
+  // A won, unpaid runway slot at its winning bid. Promo codes don't apply to auctions
   private async bidItem(brandId: string, packId: string) {
     const slotId = packId.slice(BID_PREFIX.length);
     const slot = await this.prisma.bidSlot.findFirst({ where: { id: slotId, winnerBrandId: brandId, paid: false, winningAmount: { not: null }, cycle: { status: 'CLOSED' } } });
@@ -114,11 +111,8 @@ export class BrandBillingService {
     return { orderId: order.id, amount: order.amount, currency: order.currency, keyId: config.keyId, sandbox: config.sandbox, pack: { id: pack.id, name: pack.label, credits }, credits };
   }
 
-  /**
-   * Checkout's success callback. Credits the order (once) and returns the new balance.
-   * A sandbox order has no Razorpay signature: it is confirmed only while sandbox mode is still on,
-   * and the payment id is made here rather than taken from the request.
-   */
+  // Checkout success callback, credits the order once and returns the new balance. A sandbox
+  // order is only confirmed while sandbox mode is on, with a payment id made here
   async verify(brandId: string, dto: { orderId: string; paymentId: string; signature: string }) {
     const sandbox = isSandboxId(dto.orderId);
     if (sandbox ? !razorpayConfig().sandbox : !checkoutSignatureValid(dto.orderId, dto.paymentId, dto.signature)) {
@@ -147,11 +141,8 @@ export class BrandBillingService {
     }));
   }
 
-  /**
-   * A tax invoice for one paid purchase. Prices include 18% GST, so the taxable value is worked back
-   * from the total. A buyer GSTIN from the seller's state splits the tax into CGST and SGST; any other
-   * state, or no GSTIN on file, is shown as IGST. A sandbox purchase is marked as a test document.
-   */
+  // Tax invoice for a paid purchase. Prices include 18% GST, worked back from the total.
+  // A GSTIN from the seller's state splits into CGST and SGST, anything else is IGST
   async invoice(brandId: string, paymentId: string) {
     const p = await this.prisma.brandPayment.findFirst({
       where: { id: paymentId, brandId },
@@ -162,7 +153,7 @@ export class BrandBillingService {
     return buildInvoice(p);
   }
 
-  /** Razorpay says an order failed: keep the record so the history is honest. */
+  // Razorpay says an order failed: keep the record so the history is honest
   failOrder(orderId: string, reason: string, paymentId?: string) {
     return this.prisma.brandPayment.updateMany({
       where: { providerOrderId: orderId, status: PaymentStatus.CREATED },
@@ -170,7 +161,7 @@ export class BrandBillingService {
     });
   }
 
-  // ── Admin: promo codes ───────────────────────────────────────────────────
+  // Admin: promo codes
 
   listCoupons() {
     return this.prisma.brandCoupon.findMany({ orderBy: { createdAt: 'desc' }, take: 200 });
@@ -194,19 +185,19 @@ export class BrandBillingService {
 
 export const GST_RATE = 18;
 
-/** Paying for a won runway slot: the order's packId is "bid_<slotId>". */
+// Paying for a won runway slot: the order's packId is "bid_<slotId>"
 export const BID_PREFIX = 'bid_';
 
-/** Who the invoice is from. Set from the environment once the company details are final. */
+// Who the invoice is from. Set from the environment once the company details are final
 const seller = () => ({
   name: process.env.INVOICE_SELLER_NAME?.trim() || 'Threadflank',
   address: process.env.INVOICE_SELLER_ADDRESS?.trim() || 'India',
   gstin: process.env.INVOICE_SELLER_GSTIN?.trim() || null,
-  /** First two digits of a GSTIN: the state. 08 is Rajasthan. */
+  // First two digits of a GSTIN: the state. 08 is Rajasthan
   stateCode: process.env.INVOICE_SELLER_STATE_CODE?.trim() || '08',
 });
 
-/** TF-202611-1A2B3C4D: the month it was paid plus the end of the row id, so it is stable and unique. */
+// TF-202611-1A2B3C4D: the month it was paid plus the end of the row id, so it is stable and unique
 export function invoiceNumber(p: { id: string; paidAt: Date | null; createdAt: Date }) {
   const d = p.paidAt ?? p.createdAt;
   return `TF-${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}-${p.id.slice(-8).toUpperCase()}`;
@@ -226,7 +217,7 @@ type InvoiceSource = {
   brand: { name: string; gstin: string | null; gstVerifiedAt: Date | null };
 };
 
-/** Pure, so the tax split can be tested without a database. Amounts in rupees. */
+// Pure, so the tax split can be tested without a database. Amounts in rupees
 export function buildInvoice(p: InvoiceSource) {
   const from = seller();
   const total = p.amount;
@@ -246,7 +237,7 @@ export function buildInvoice(p: InvoiceSource) {
         : plan
           ? `${plan.name} plan · ${PLAN_DAYS} days · ${p.credits} AI credits`
           : `${findPack(p.packId)?.name ?? p.packId} pack · ${p.credits} AI credits`,
-      /** SAC for online information and database services. */
+      // SAC for online information and database services
       sac: '998431',
       quantity: 1,
     },
@@ -262,7 +253,7 @@ export function buildInvoice(p: InvoiceSource) {
   };
 }
 
-/** Only the owner spends the brand's money. */
+// Only the owner spends the brand's money
 export function assertOwner(role: string) {
   if (role !== 'OWNER') throw new ForbiddenException('Only the brand owner can buy credits.');
 }

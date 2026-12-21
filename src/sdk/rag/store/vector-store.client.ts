@@ -13,11 +13,7 @@ export interface VectorMatch {
   metadata?: Record<string, unknown>;
 }
 
-/**
- * Thin port over the vector DB so the rest of the RAG pipeline never imports
- * `@pinecone-database/pinecone` directly — swapping to Qdrant/another store
- * later only means rewriting this one file.
- */
+// The only file that imports Pinecone, so swapping the vector store means rewriting just this
 @Injectable()
 export class VectorStoreClient {
   private client: Pinecone | null = null;
@@ -58,7 +54,7 @@ export class VectorStoreClient {
     await index.deleteMany(ids);
   }
 
-  /** Deletes every vector whose id starts with `prefix` (e.g. all chunks of one document). */
+  // e.g. all chunks of one document
   async deleteByPrefix(prefix: string, namespace = 'default'): Promise<number> {
     const index = this.getIndex().namespace(namespace);
     let deleted = 0;

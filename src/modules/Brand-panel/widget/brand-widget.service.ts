@@ -5,7 +5,7 @@ import { PrismaService } from '../../../prisma/prisma.service';
 const DAY_MS = 86_400_000;
 const newKey = () => `tfw_${randomBytes(18).toString('base64url')}`;
 
-/** Only https origins (http://localhost is allowed for testing); no wildcards, no paths. */
+// Only https origins (http://localhost is allowed for testing); no wildcards, no paths
 export function toOrigin(value: string): string | null {
   try {
     const u = new URL(value.trim());
@@ -17,7 +17,7 @@ export function toOrigin(value: string): string | null {
   }
 }
 
-/** A brand's own view of its try-on widget: key, allowed storefronts and how much it is used. */
+// A brand's own view of its try-on widget: key, allowed storefronts and how much it is used
 @Injectable()
 export class BrandWidgetService {
   constructor(private readonly prisma: PrismaService) {}
@@ -28,7 +28,7 @@ export class BrandWidgetService {
     return brand;
   }
 
-  /** The key is created the first time a brand opens this screen, so there is always something to copy. */
+  // The key is created the first time a brand opens this screen, so there is always something to copy
   async get(brandId: string) {
     let brand = await this.brand(brandId);
     if (!brand.widgetKey) brand = await this.prisma.brand.update({ where: { id: brandId }, data: { widgetKey: newKey() } });
@@ -58,7 +58,7 @@ export class BrandWidgetService {
     return this.get(brandId);
   }
 
-  /** The old key stops working at once, so any embed using it must be updated. */
+  // The old key stops working at once, so any embed using it must be updated
   async rotateKey(brandId: string) {
     await this.brand(brandId);
     await this.prisma.brand.update({ where: { id: brandId }, data: { widgetKey: newKey() } });

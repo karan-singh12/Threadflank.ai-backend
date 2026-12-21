@@ -14,7 +14,7 @@ export class CreateBrandStoryDto {
   @IsString()
   caption?: string;
 
-  /** Overrides the default 24h TTL if provided. */
+  // Overrides the default 24h lifetime
   @IsOptional()
   @IsDateString()
   expiresAt?: string;

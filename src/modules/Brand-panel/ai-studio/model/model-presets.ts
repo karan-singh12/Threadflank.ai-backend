@@ -1,23 +1,16 @@
-/**
- * The cast and the set for a brand photoshoot.
- *
- * Everything the studio offers is declared here once: the models a garment can be put on, the poses
- * they hold, the backdrop behind them and how tight the camera is. Each preset carries the words the
- * image engine needs (`prompt`) and the photo the panel shows on its tile (`previewUrl`), so adding a
- * model is one entry here plus one rendered preview — nothing in the panel has to change.
- *
- * Preview photos are rendered once by `scripts/generate-model-previews.ts` and live in the brand
- * panel's own `public/ai-studio/models/` folder, which is why these URLs are site-relative.
- */
+// The cast and sets for a brand photoshoot: models, poses, backdrops and framing. Each preset has
+// the engine's words (prompt) and the tile photo (previewUrl), so adding a model is one entry plus
+// one preview. Previews come from scripts/generate-model-previews.ts and live in the brand panel's
+// public/ai-studio/models/, hence the site-relative URLs
 
 const PREVIEW_DIR = '/ai-studio/models';
 
 export type ModelPreset = {
   id: string;
   label: string;
-  /** One line under the tile: what this body actually is, in plain words. */
+  // The line under the tile
   blurb: string;
-  /** How the model is described to the image engine. */
+  // How the engine is told about this body
   prompt: string;
   previewUrl: string;
 };
@@ -33,7 +26,7 @@ export type BackdropPreset = {
   id: string;
   label: string;
   prompt: string;
-  /** CSS gradient for the panel's colour swatch, so the backdrop list needs no extra photos. */
+  // CSS gradient for the swatch, so backdrops need no photos
   swatch: string;
 };
 
@@ -43,11 +36,8 @@ export type FramingPreset = {
   prompt: string;
 };
 
-/**
- * Six bodies, written as measurements and proportions rather than as a type of person. The wording
- * is deliberately plain: an image engine renders "narrow shoulders, straight hips" reliably and
- * renders a fashion-industry label however it feels like that day.
- */
+// Bodies are written as measurements and proportions, not types of person. Engines render
+// "narrow shoulders, straight hips" reliably, industry labels not so much
 export const MODEL_PRESETS: readonly ModelPreset[] = [
   {
     id: 'slim',
@@ -98,7 +88,7 @@ export const MODEL_PRESETS: readonly ModelPreset[] = [
   },
 ];
 
-/** Five poses. The preview photos all use the same reference model, so a pose reads as a pose. */
+// All pose previews use the same model, so a pose reads as a pose
 export const POSE_PRESETS: readonly PosePreset[] = [
   {
     id: 'front',
@@ -137,7 +127,7 @@ export const POSE_PRESETS: readonly PosePreset[] = [
   },
 ];
 
-/** Six sets. The swatch is what the panel paints on the colour chip next to the name. */
+// The swatch is painted on the chip next to the name
 export const BACKDROP_PRESETS: readonly BackdropPreset[] = [
   {
     id: 'studio-grey',
@@ -180,7 +170,7 @@ export const BACKDROP_PRESETS: readonly BackdropPreset[] = [
   },
 ];
 
-/** How much of the model is in frame. A catalogue needs all three at different moments. */
+// How much of the model is in frame
 export const FRAMING_PRESETS: readonly FramingPreset[] = [
   {
     id: 'full',

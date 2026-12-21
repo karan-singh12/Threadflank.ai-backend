@@ -6,7 +6,7 @@ import { AuthGuard } from '../../../common/guards/auth.guard';
 import { OptionalAuthGuard } from '../../../common/guards/optional-auth.guard';
 import { MESSAGES } from '../../../common/constants/messages.constant';
 
-/** App-facing brand-stories carousel (PRD §4.5) — active (non-expired) stories only. */
+// Brand stories carousel, active stories only
 @ApiTags('Brand Stories (App)')
 @ApiBearerAuth()
 @Controller('brand-stories')

@@ -1,10 +1,7 @@
 import { extractSql, guardSql } from './sql-guard';
 import { SQL_DEFAULT_LIMIT } from './sql-schema';
 
-/**
- * These are the cases the guard exists for. They run with no database and no model, so the
- * boundary is checked on every `npm test` rather than only when an eval is run.
- */
+// No database or model needed, so the guard is checked on every npm test
 describe('guardSql', () => {
   const ok = (sql: string) => {
     const result = guardSql(sql);

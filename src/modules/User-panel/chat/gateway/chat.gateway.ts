@@ -8,10 +8,10 @@ import {
   OnGatewayDisconnect,
 } from "@nestjs/websockets";
 import { Server, Socket } from "socket.io";
-import { UseGuards } from "@nestjs/common";
+import { Logger, UseGuards } from "@nestjs/common";
 import { WsJwtGuard } from "../guards/ws-jwt.guard";
 import { ChatService } from "../service/chat.service";
-import { SendMessageDto, TypingDto, ReadReceiptDto } from "../dto";
+import { SendMessageDto, ReadReceiptDto } from "../dto";
 import { RedisService } from "../../../../cache/redis.service";
 
 @WebSocketGateway({
@@ -23,13 +23,15 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
   @WebSocketServer()
   server: Server;
 
-  // Track active typing timeouts: "roomId:userId" -> Timeout
+  private readonly logger = new Logger(ChatGateway.name);
+
+  // "roomId:userId" -> typing timeout
   private typingTimeouts = new Map<string, NodeJS.Timeout>();
 
-  // Fallback in-memory rate limiting map (used when Redis is offline)
+  // Rate limit fallback for when Redis is offline
   private localRateLimits = new Map<string, { count: number; windowStart: number }>();
 
-  // Track active live streams: "broadcasterId" -> Stream details
+  // broadcasterId -> stream
   private activeStreams = new Map<string, {
     broadcasterId: string;
     socketId: string;
@@ -46,23 +48,21 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
   ) {}
 
   afterInit() {
-    console.log("✅ ChatGateway initialized.");
+    this.logger.log("Chat gateway ready");
   }
 
   handleDisconnect(client: Socket) {
     const userId = client.data?.userId;
     if (!userId) return;
 
-    // Check if the user is a broadcaster
     const stream = this.activeStreams.get(userId);
     if (stream && stream.socketId === client.id) {
       this.activeStreams.delete(userId);
       this.server.to(`live:${userId}`).emit("liveStreamEnded", { broadcasterId: userId });
       this.server.emit("liveStreamStopped", { broadcasterId: userId });
-      console.log(`[WS-Live] Stream by broadcaster ${userId} automatically ended due to disconnect.`);
+      this.logger.log(`Stream by ${userId} ended on disconnect`);
     }
 
-    // Check if the user is a viewer in any stream
     for (const [broadcasterId, activeStream] of this.activeStreams.entries()) {
       if (activeStream.viewers.includes(userId)) {
         activeStream.viewers = activeStream.viewers.filter((id) => id !== userId);
@@ -75,7 +75,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
     }
   }
 
-  // ─── Room Management ────────────────────────────────────────────────────────
+  // Rooms
 
   @SubscribeMessage("joinConversation")
   handleJoinConversation(
@@ -85,7 +85,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
     if (!data.conversationId) return;
     const roomName = `conversation:${data.conversationId}`;
     client.join(roomName);
-    console.log(`[WS-Chat] Socket ${client.id} joined room ${roomName}`);
+    this.logger.debug(`Socket ${client.id} joined ${roomName}`);
   }
 
   @SubscribeMessage("leaveConversation")
@@ -96,7 +96,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
     if (!data.conversationId) return;
     const roomName = `conversation:${data.conversationId}`;
     client.leave(roomName);
-    console.log(`[WS-Chat] Socket ${client.id} left room ${roomName}`);
+    this.logger.debug(`Socket ${client.id} left ${roomName}`);
   }
 
   @SubscribeMessage("joinGroup")
@@ -107,7 +107,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
     if (!data.groupId) return;
     const roomName = `group:${data.groupId}`;
     client.join(roomName);
-    console.log(`[WS-Chat] Socket ${client.id} joined room ${roomName}`);
+    this.logger.debug(`Socket ${client.id} joined ${roomName}`);
   }
 
   @SubscribeMessage("leaveGroup")
@@ -118,10 +118,10 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
     if (!data.groupId) return;
     const roomName = `group:${data.groupId}`;
     client.leave(roomName);
-    console.log(`[WS-Chat] Socket ${client.id} left room ${roomName}`);
+    this.logger.debug(`Socket ${client.id} left ${roomName}`);
   }
 
-  // ─── Messaging ──────────────────────────────────────────────────────────────
+  // Messaging
 
   @SubscribeMessage("sendMessage")
   async handleSendMessage(
@@ -130,7 +130,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
   ) {
     const userId = client.data.userId;
 
-    // Rate Limiting (20 messages / 10 seconds) — shared via Redis, local fallback
+    // 20 messages per 10 seconds, shared through Redis
     if (await this.isRateLimited(userId, 20, 10000)) {
       client.emit("error", {
         success: false,
@@ -140,18 +140,16 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
       return;
     }
 
-
     try {
       const saved = await this.chatService.sendMessage(userId, dto);
       const room = dto.conversationId
         ? `conversation:${dto.conversationId}`
         : `group:${dto.groupId}`;
 
-      // Broadcast new message to the room
       this.server.to(room).emit("receiveMessage", saved);
 
-      // Also push to personal user rooms for real-time sidebar updates
-      // Use the conversation userIds already embedded in the saved message (no extra DB query)
+      // Also push to each member's personal room so their sidebar updates.
+      // The member ids come with the saved message, no extra query
       if (dto.conversationId && saved.conversation) {
         this.server.to(`user:${saved.conversation.userAId}`).emit("receiveMessage", saved);
         this.server.to(`user:${saved.conversation.userBId}`).emit("receiveMessage", saved);
@@ -209,7 +207,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
     }
   }
 
-  // ─── Typing Indicators ───────────────────────────────────────────────────────
+  // Typing indicators
 
   @SubscribeMessage("typingStart")
   handleTypingStart(
@@ -226,15 +224,13 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
 
     const timeoutKey = `${roomId}:${userId}`;
 
-    // Clear existing timeout if any
     if (this.typingTimeouts.has(timeoutKey)) {
       clearTimeout(this.typingTimeouts.get(timeoutKey));
     }
 
-    // Broadcast typing start
     client.to(roomName).emit("typingStart", { userId, conversationId: data.conversationId, groupId: data.groupId });
 
-    // Set auto-expire timeout (4 seconds)
+    // Typing expires after 4 seconds
     const timeout = setTimeout(() => {
       this.typingTimeouts.delete(timeoutKey);
       client.to(roomName).emit("typingStop", { userId, conversationId: data.conversationId, groupId: data.groupId });
@@ -266,7 +262,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
     client.to(roomName).emit("typingStop", { userId, conversationId: data.conversationId, groupId: data.groupId });
   }
 
-  // ─── Receipts ──────────────────────────────────────────────────────────────
+  // Receipts
 
   @SubscribeMessage("messageRead")
   async handleMessageRead(
@@ -291,7 +287,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
         });
       }
     } catch (err) {
-      // Fail silently for receipts to keep UI uninterrupted
+      // Receipts fail silently so the UI isn't interrupted
     }
   }
 
@@ -318,11 +314,11 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
         });
       }
     } catch (err) {
-      // Fail silently
+      // ignore
     }
   }
 
-  // ─── WebRTC Signaling ───────────────────────────────────────────────────────
+  // WebRTC signaling
 
   @SubscribeMessage("call_offer")
   handleCallOffer(
@@ -389,7 +385,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
     this.server.to(`user:${data.targetUserId}`).emit("acceptFriendRequest", data.request);
   }
 
-  // ─── Live Streaming Broadcast & Signaling ───────────────────────────────────
+  // Live streaming
 
   @SubscribeMessage("goLive")
   async handleGoLive(
@@ -417,10 +413,9 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
       this.activeStreams.set(userId, stream);
       client.join(`live:${userId}`);
 
-      // Broadcast globally that a stream has started
       this.server.emit("liveStreamStarted", stream);
       client.emit("goLiveSuccess", stream);
-      console.log(`[WS-Live] User ${userId} is now LIVE: "${title}"`);
+      this.logger.log(`${userId} went live: "${title}"`);
     } catch (err) {
       client.emit("error", { success: false, message: "Failed to go live" });
     }
@@ -434,7 +429,7 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
       this.activeStreams.delete(userId);
       this.server.to(`live:${userId}`).emit("liveStreamEnded", { broadcasterId: userId });
       this.server.emit("liveStreamStopped", { broadcasterId: userId });
-      console.log(`[WS-Live] Stream by broadcaster ${userId} stopped.`);
+      this.logger.log(`Stream by ${userId} stopped`);
     }
   }
 
@@ -531,9 +526,8 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
     });
   }
 
-  // ─── Rate Limiter Helper ──────────────────────────────────────────────────
-  // Uses Redis INCR/EXPIRE for a shared sliding-window counter across all
-  // server instances. Falls back to the local in-memory Map if Redis is offline.
+  // Shared counter across all instances with Redis INCR/EXPIRE,
+  // falls back to the local map when Redis is offline
 
   private async isRateLimited(
     userId: string,
@@ -547,19 +541,17 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
       const redisClient = this.redisService.getClient();
 
       if (redisClient.status === "ready") {
-        // Atomic increment — returns new count
         const count = await redisClient.incr(key);
         if (count === 1) {
-          // First request in this window — set the TTL
+          // First request in this window sets the TTL
           await redisClient.expire(key, windowSec);
         }
         return count > maxRequests;
       }
     } catch {
-      // Redis error: fall through to local fallback
+      // Redis error, use the local fallback
     }
 
-    // ── Local in-memory fallback ──────────────────────────────────────────
     const now = Date.now();
     const limitInfo = this.localRateLimits.get(userId);
 
@@ -578,4 +570,3 @@ export class ChatGateway implements OnGatewayInit, OnGatewayDisconnect {
     return limitInfo.count > maxRequests;
   }
 }
-

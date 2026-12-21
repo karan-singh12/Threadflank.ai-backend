@@ -14,10 +14,7 @@ export class BrandAiStudioService {
     private readonly sdk: SdkService,
   ) {}
 
-  /**
-   * Writes copy with the GenAI router. Credits are charged only after copy was actually produced,
-   * so a provider outage never costs the brand anything.
-   */
+  // Copy is charged only after it was produced, so a provider outage costs the brand nothing
   async generateContent(brandId: string, dto: GenerateContentDto) {
     const COST_PER_CONTENT = 2;
     const brand = await this.prisma.brand.findUnique({ where: { id: brandId } });
@@ -28,7 +25,7 @@ export class BrandAiStudioService {
       throw new BadRequestException(`Insufficient AI Credits (${credits} available). Writing copy costs ${COST_PER_CONTENT} credits.`);
     }
 
-    // Only this brand's own garment can be used as a source.
+    // Only this brand's own garment can be the source
     const garment = dto.garmentId ? await this.catalogService.findOne(brandId, dto.garmentId) : undefined;
     const variants = dto.variants ?? 3;
 
@@ -68,7 +65,7 @@ export class BrandAiStudioService {
     };
   }
 
-  // ── Saved copy (the content library) ──────────────────────────────────
+  // Saved copy (content library)
 
   async listLibrary(brandId: string, type?: string) {
     return this.prisma.brandContentItem.findMany({
@@ -95,10 +92,7 @@ export class BrandAiStudioService {
     return { success: true, id };
   }
 
-  /**
-   * Deducts credits stored on the brand row. Guarded by updatedAt so two renders racing on the
-   * same balance can't both spend the same credits.
-   */
+  // Credits live on the brand row. Guarded by updatedAt so two racing renders can't spend the same credits
   private async spendCredits(brandId: string, cost: number): Promise<number> {
     const brand = await this.prisma.brand.findUnique({ where: { id: brandId } });
     if (!brand || brand.isDeleted) throw new NotFoundException('Brand not found.');

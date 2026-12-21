@@ -15,25 +15,25 @@ import {
 } from 'class-validator';
 import { GarmentSlot } from './tryon.dto';
 
-/** People in one look: you plus one Twin Circle member. */
+// You plus one Twin Circle member
 export const GROUP_MAX_PEOPLE = 2;
 export const MAX_PIECES_PER_PERSON = 8;
 
-/** Group postures the form offers; `auto` derives one from the people's relations. */
+// auto derives the posture from the people's relations
 export const GROUP_POSTURES = ['auto', 'couple', 'friends', 'family', 'siblings', 'formal', 'walking', 'seated'] as const;
 export type GroupPosture = (typeof GROUP_POSTURES)[number];
 
-/** One garment or accessory on one person: a reference image, a description, or both. */
+// One garment or accessory: a reference image, a description, or both
 export class OutfitPieceDto {
     @IsEnum(GarmentSlot)
     slot: GarmentSlot;
 
-    /** Data URI or public URL of the product photo. */
+    // Data URI or public URL
     @IsString()
     @IsOptional()
     image?: string;
 
-    /** Text for pieces without a photo ("emerald silk saree with gold zari border"). */
+    // For pieces without a photo, e.g. "emerald silk saree with gold zari border"
     @IsString()
     @IsOptional()
     @MaxLength(400)
@@ -44,19 +44,19 @@ export class OutfitPieceDto {
     @MaxLength(60)
     label?: string;
 
-    /** Set when this piece is a brand's catalog piece, so the brand sees the try-on. */
+    // Set for a brand catalog piece, so the brand sees the try-on
     @IsString()
     @IsOptional()
     @MaxLength(40)
     brandProductId?: string;
 
-    /** Ethnic garment kind (saree, lehenga, sherwani…) for drape-aware rendering. */
+    // saree, lehenga, sherwani and so on, for drape-aware rendering
     @IsString()
     @IsOptional()
     @MaxLength(40)
     kind?: string;
 
-    /** Drape guidance for `kind`, sent by the client from its garment catalogue. */
+    // Drape guidance for `kind`, from the client's garment catalogue
     @IsString()
     @IsOptional()
     @MaxLength(400)
@@ -94,7 +94,7 @@ export class BodyDto {
 }
 
 export class PersonSpecDto {
-    /** Client id for the person ("me" or a circle member id); echoed back in the result. */
+    // "me" or a circle member id, echoed back in the result
     @IsString()
     @MaxLength(64)
     ref: string;
@@ -103,17 +103,17 @@ export class PersonSpecDto {
     @MaxLength(60)
     name: string;
 
-    /** Relation to the owner: "You", "Partner", "Friend", "Sibling", "Parent", "Child", "Family". */
+    // You, Partner, Friend, Sibling, Parent, Child or Family
     @IsString()
     @IsOptional()
     @MaxLength(30)
     relation?: string;
 
-    /** The person's persistent twin (or photo): data URI or public URL. */
+    // Data URI or public URL
     @IsString()
     twinImage: string;
 
-    /** True when `twinImage` is the generated full-body twin rather than a selfie. */
+    // True when twinImage is the generated full-body twin, not a selfie
     @IsBoolean()
     @IsOptional()
     bodyTwin?: boolean;
@@ -145,7 +145,7 @@ export class SceneSpecDto {
     @MaxLength(80)
     category?: string;
 
-    /** Backdrop photo to place the group in: data URI or public URL. */
+    // Backdrop photo, data URI or public URL
     @IsString()
     @IsOptional()
     imageUrl?: string;
@@ -168,7 +168,6 @@ export class GroupDrapeDto {
     @IsOptional()
     scene?: SceneSpecDto;
 
-    /** Styling notes for the whole render. */
     @IsString()
     @IsOptional()
     @MaxLength(500)

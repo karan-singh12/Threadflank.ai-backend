@@ -13,7 +13,7 @@ import { AuthenticatedUser } from '../../../common/interfaces/jwt-payload.interf
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
-  // ─── Profile ───────────────────────────────────────────────────────────────
+  // Profile
 
   @Get('profile')
   @UseGuards(AuthGuard)
@@ -38,7 +38,7 @@ export class UsersController {
     return { message: MESSAGES.user.profileUpdated, data: profile };
   }
 
-  // ─── Friend System ────────────────────────────────────────────────────────
+  // Friends
 
   @Post('friends/request')
   @UseGuards(AuthGuard)
@@ -100,7 +100,7 @@ export class UsersController {
     return { message: MESSAGES.friendship.suggestionsFetched, data: suggestions };
   }
 
-  // ─── Role-Gated Demo Routes ───────────────────────────────────────────────
+  // Role-gated demo routes
 
   @Get('admin-dashboard')
   @UseGuards(AuthGuard, RolesGuard)

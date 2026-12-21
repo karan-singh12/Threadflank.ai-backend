@@ -8,7 +8,7 @@ import { markBrandPaymentPaid } from '../../Brand-panel/billing/brand-credits';
 import { checkoutSignatureValid, createRazorpayOrder, createSandboxOrder, isSandboxId, razorpayConfig, sandboxPaymentId, webhookSignatureValid } from './razorpay';
 import { AdjustCreditsDto, CreditPackDto, PaymentsFilterDto, UpdateBillingSettingsDto, VerifyPaymentDto } from './dto/billing.dto';
 
-/** Where the Razorpay dashboard should send webhooks (behind the API's /api prefix). */
+// Where the Razorpay dashboard should send webhooks
 export const WEBHOOK_PATH = '/api/billing/razorpay/webhook';
 
 const toPublicPack = (p: { id: string; name: string; description: string | null; pricePaise: number; credits: number; isFeatured: boolean }) => ({
@@ -20,11 +20,8 @@ const toPublicPack = (p: { id: string; name: string; description: string | null;
     featured: p.isFeatured,
 });
 
-/**
- * Buying credit packs with Razorpay: the server creates an order, the browser pays it in
- * Razorpay Checkout, and the order is credited once — by the Checkout callback (verified
- * signature) or by the `payment.captured` / `order.paid` webhook, whichever arrives first.
- */
+// Credit packs via Razorpay: the server creates an order, the browser pays in Checkout, and the
+// order is credited once, by the verified Checkout callback or the webhook, whichever comes first
 @Injectable()
 export class PaymentsService {
     private readonly logger = new Logger(PaymentsService.name);
@@ -35,9 +32,8 @@ export class PaymentsService {
         private readonly audit: AuditLogService,
     ) {}
 
-    // ── Public / user ────────────────────────────────────────────────────────
+    // Public
 
-    /** The pricing page: free credits and the active packs. */
     async catalogue() {
         const [settings, packs] = await Promise.all([
             this.credits.settings(),
@@ -78,7 +74,7 @@ export class PaymentsService {
             order = await createRazorpayOrder({
                 amount: pack.pricePaise,
                 currency: 'INR',
-                // Razorpay caps receipts at 40 characters.
+                // Razorpay caps receipts at 40 characters
                 receipt: `tf_${Date.now().toString(36)}_${userId.slice(-10)}`,
                 notes: { userId, packId: pack.id, credits: String(pack.credits) },
             });
@@ -93,11 +89,8 @@ export class PaymentsService {
         return { orderId: order.id, amount: order.amount, currency: order.currency, keyId: config.keyId, sandbox: config.sandbox, pack: toPublicPack(pack) };
     }
 
-    /**
-     * Checkout's success callback. Credits the order (once) and returns the new balance.
-     * A sandbox order has no signature to check: it is accepted only while sandbox mode is on,
-     * with a payment id made here.
-     */
+    // Checkout success callback, credits the order once and returns the new balance.
+    // A sandbox order has no signature, so it's only accepted while sandbox mode is on
     async verifyCheckout(userId: string, dto: VerifyPaymentDto) {
         const sandbox = isSandboxId(dto.orderId);
         if (sandbox ? !razorpayConfig().sandbox : !checkoutSignatureValid(dto.orderId, dto.paymentId, dto.signature)) {
@@ -121,7 +114,7 @@ export class PaymentsService {
         if (event.event === 'payment.captured' || event.event === 'order.paid') {
             const known = await this.prisma.payment.findUnique({ where: { providerOrderId: orderId } });
             if (!known) {
-                // Not a shopper order: it may be a brand buying credits.
+                // Not a shopper order, may be a brand buying credits
                 const brandOrder = await this.prisma.brandPayment.findUnique({ where: { providerOrderId: orderId } });
                 if (!brandOrder) return { received: true };
                 if (payment?.amount && payment.amount !== brandOrder.amount) {
@@ -149,7 +142,7 @@ export class PaymentsService {
         return { received: true };
     }
 
-    /** Marks the order paid and grants its credits. Safe to call more than once: only the first call credits. */
+    // Safe to call more than once, only the first call grants credits
     private markPaid(orderId: string, paymentId: string | null) {
         return this.prisma.$transaction(async (tx) => {
             const updated = await tx.payment.updateMany({
@@ -165,11 +158,11 @@ export class PaymentsService {
         });
     }
 
-    // ── Admin ────────────────────────────────────────────────────────────────
+    // Admin
 
     async adminOverview() {
         const config = razorpayConfig();
-        // Sandbox purchases are counted apart, so test clicks never show up as revenue.
+        // Sandbox purchases are counted apart so test clicks never show as revenue
         const real = { status: PaymentStatus.PAID, NOT: { providerOrderId: { startsWith: 'sandbox_' } } };
         const [settings, revenue, paidCount, pending, sandboxPaid, brandRevenue, brandPaid] = await Promise.all([
             this.credits.settings(),
@@ -223,7 +216,7 @@ export class PaymentsService {
 
     async deletePack(id: string, adminUserId: string) {
         await this.findPack(id);
-        // Packs with purchases are kept for the records and just hidden.
+        // Packs with purchases are kept for the records and only hidden
         const used = await this.prisma.payment.count({ where: { packId: id } });
         if (used) await this.prisma.creditPack.update({ where: { id }, data: { isActive: false } });
         else await this.prisma.creditPack.delete({ where: { id } });
@@ -259,7 +252,7 @@ export class PaymentsService {
         };
     }
 
-    /** Brands' purchases of plans and credit packs, newest first, for the admin billing page. */
+    // Brands' plan and credit purchases, newest first
     async listBrandPayments(filter: PaymentsFilterDto) {
         const page = filter.page ?? 1;
         const limit = Math.min(filter.limit ?? 20, 100);
@@ -278,7 +271,7 @@ export class PaymentsService {
         };
     }
 
-    /** Adds (positive) or removes (negative) credits for a user, found by email. */
+    // Adds (positive) or removes (negative) credits for a user found by email
     async adjustCredits(dto: AdjustCreditsDto, adminUserId: string) {
         const user = await this.prisma.user.findUnique({ where: { email: dto.email.trim().toLowerCase() }, select: { id: true, email: true } });
         if (!user) throw new NotFoundException('No user with that email.');
