@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { InjectQueue } from "@nestjs/bullmq";
 import { Queue } from "bullmq";
 import { AppLogger } from "../../shared/logger/logger.service";
+import { trackQueue } from "../../metrics/metrics";
 
 @Injectable()
 export class BackgroundJobsService {
@@ -9,7 +10,9 @@ export class BackgroundJobsService {
 
   constructor(
     @InjectQueue("background-jobs") private readonly backgroundQueue: Queue
-  ) { }
+  ) {
+    trackQueue(backgroundQueue);
+  }
 
   async addJob(name: string, data: any, opts?: any) {
     try {

@@ -3,6 +3,7 @@
 #   docker compose up -d redis    → start Redis only
 #   docker compose down           → stop services
 #   docker compose down -v        → stop and wipe persistent volumes
+#   docker compose --profile observability up -d → Prometheus (:9090) and Grafana (:3005)
 
 services:
   postgres:
@@ -63,6 +64,45 @@ services:
       - app
       - full
 
+  # Scrapes the API's /metrics on port 9464: the app container, or an API run on the host
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: outfit-prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - outfit-prometheus:/prometheus
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    profiles:
+      - observability
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    container_name: outfit-grafana
+    restart: unless-stopped
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    ports:
+      - "3005:3000"
+    volumes:
+      - ./ops/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - outfit-grafana:/var/lib/grafana
+    depends_on:
+      - prometheus
+    profiles:
+      - observability
+
 volumes:
   outfit-pgdata:
   outfit-redisdata:
+  outfit-prometheus:
+  outfit-grafana:

@@ -3,6 +3,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { AppLogger } from '../../shared/logger/logger.service';
 import { UsageInfo } from '../core/providers/provider.types';
 import { estimateCostUsd } from './ai-cost';
+import { aiCallCost, aiCallDuration } from '../../metrics/metrics';
 
 export interface AiRequestLogInput {
   provider: string;
@@ -32,6 +33,10 @@ export class AiRequestLoggerService {
       totalTokens: input.usage?.totalTokens,
     });
 
+    const costUsd = input.success ? estimateCostUsd(input.model, input.usage) : null;
+    aiCallDuration.observe({ provider: input.provider, task: input.taskType ?? 'none', success: String(input.success) }, input.latencyMs / 1000);
+    if (costUsd) aiCallCost.inc({ provider: input.provider }, costUsd);
+
     // The SQL eval asks questions about this table, so it turns logging off or a run would
     // change the numbers it checks. Never set in production
     if (process.env.AI_REQUEST_LOG === 'off') return;
@@ -50,7 +55,7 @@ export class AiRequestLoggerService {
           errorMessage: input.errorMessage?.slice(0, 1000) ?? null,
           requestedBy: input.requestedBy ?? null,
           // A call that never reached the model isn't billed
-          costUsd: input.success ? estimateCostUsd(input.model, input.usage) : null,
+          costUsd,
           outputUrl: input.outputUrl ?? null,
           metadata: (input.metadata as any) ?? undefined,
         },

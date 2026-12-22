@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # /metrics lives on its own port (METRICS_PORT, default 9464), never on the public API
+  - job_name: threadflank-api
+    static_configs:
+      - targets: ["app:9464"]
+        labels: { source: compose }
+      - targets: ["host.docker.internal:9464"]
+        labels: { source: host }
