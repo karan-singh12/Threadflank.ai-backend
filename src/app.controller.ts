@@ -30,7 +30,7 @@ export class AppController {
   }
 
   @SkipThrottle()
-  @Get(["health/live", "api/health/live"])
+  @Get(["health/live", "api/health/live", "livez"])
   @ApiOperation({ summary: "Liveness probe for Docker / Kubernetes" })
   @ApiResponse({ status: 200, description: "Application process is running" })
   getLiveness() {
@@ -38,7 +38,7 @@ export class AppController {
   }
 
   @SkipThrottle()
-  @Get(["health/ready", "api/health/ready"])
+  @Get(["health/ready", "api/health/ready", "readyz"])
   @ApiOperation({ summary: "Readiness probe verifying database connectivity" })
   @ApiResponse({ status: 200, description: "Database is connected and ready" })
   @ApiResponse({ status: 503, description: "Database is disconnected or unreachable" })

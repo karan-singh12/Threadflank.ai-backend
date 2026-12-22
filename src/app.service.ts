@@ -1,4 +1,4 @@
-import { Injectable, Optional } from "@nestjs/common";
+import { BeforeApplicationShutdown, Injectable, Logger, Optional } from "@nestjs/common";
 import { PrismaService } from "./prisma/prisma.service";
 import { RedisService } from "./cache/redis.service";
 
@@ -31,11 +31,27 @@ export interface SystemHealth {
 const SERVICE_NAME = "Threadflank API";
 
 @Injectable()
-export class AppService {
+export class AppService implements BeforeApplicationShutdown {
+  private readonly logger = new Logger(AppService.name);
+  private shuttingDown = false;
+
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly redisService?: RedisService,
   ) {}
+
+  beforeApplicationShutdown(signal?: string) {
+    if (this.shuttingDown) return;
+    this.shuttingDown = true;
+    this.logger.warn(`Shutdown initiated (${signal ?? "unknown"}), failing readiness probes`);
+
+    // Hard exit if any connection or worker hangs past Docker's stop_grace_period
+    const forceExitTimer = setTimeout(() => {
+      this.logger.error("Graceful shutdown timed out after 25s, forcing exit");
+      process.exit(1);
+    }, 25_000);
+    forceExitTimer.unref();
+  }
 
   async getHealthStatus(): Promise<SystemHealth> {
     const mem = process.memoryUsage();
@@ -73,15 +89,39 @@ export class AppService {
   }
 
   async getReadinessStatus() {
-    const database = await this.checkDatabase();
-    const ready = database.status === "connected";
+    if (this.shuttingDown) {
+      return {
+        ready: false,
+        service: SERVICE_NAME,
+        database: "disconnected",
+        redis: this.redisService ? "disconnected" : "not_configured",
+        latencyMs: 0,
+        error: "Server is shutting down",
+        timestamp: new Date().toISOString(),
+      };
+    }
+
+    // Redis gates readiness only when configured, so a local run without it stays ready
+    const redisConfigured = !!this.redisService && !!(process.env.REDIS_HOST || process.env.REDIS_URL);
+    const [database, redis] = await Promise.all([
+      this.checkDatabase(),
+      redisConfigured ? this.checkRedis() : Promise.resolve(null),
+    ]);
+    const dbUp = database.status === "connected";
+    const redisUp = !redis || redis.status === "connected";
+    const ready = dbUp && redisUp;
+
+    let error: string | undefined;
+    if (!dbUp) error = database.error || "Database unreachable";
+    else if (!redisUp) error = redis?.error || "Redis unreachable";
 
     return {
       ready,
       service: SERVICE_NAME,
       database: database.status,
+      redis: redis ? redis.status : "not_configured",
       latencyMs: database.latencyMs,
-      ...(ready ? {} : { error: database.error || "Database unreachable" }),
+      ...(error ? { error } : {}),
       timestamp: new Date().toISOString(),
     };
   }
