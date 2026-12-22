@@ -28,6 +28,7 @@ import { RedisIoAdapter } from "./common/adapters/redis-io.adapter";
 import { SecurityObservabilityService } from "./modules/Admin-panel/security-observability/security-observability.service";
 import { getClientIp } from "./common/utils/client-ip.util";
 import { checkProductionEnv } from "./config/production-env";
+import { recordHttp, startMetricsServer } from "./metrics/metrics";
 
 async function bootstrap() {
   checkProductionEnv();
@@ -75,6 +76,8 @@ async function bootstrap() {
   // Passive security telemetry, it never blocks or fails a request.
   // IP blocking is off on purpose: flood protection will sit in front of the API (Cloudflare)
   fastify.addHook("onResponse", async (request: any, reply: any) => {
+    recordHttp(request.method, request.routeOptions?.url, reply.statusCode, (reply.elapsedTime || 0) / 1000);
+
     try {
       securityService.recordRequest({
         ip: getClientIp(request),
@@ -160,6 +163,7 @@ async function bootstrap() {
 
   const port = process.env.PORT || process.env.API_PORT || 3003;
   await app.listen(port, "0.0.0.0");
+  startMetricsServer();
 
   new Logger("Bootstrap").log(`Server running on http://localhost:${port}`);
 }
