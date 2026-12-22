@@ -23,8 +23,11 @@ import { HttpExceptionFilter } from "./common/filters/http-exception.filter";
 import { RedisIoAdapter } from "./common/adapters/redis-io.adapter";
 import { SecurityObservabilityService } from "./modules/Admin-panel/security-observability/security-observability.service";
 import { getClientIp } from "./common/utils/client-ip.util";
+import { checkProductionEnv } from "./config/production-env";
 
 async function bootstrap() {
+  checkProductionEnv();
+
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     new FastifyAdapter({
