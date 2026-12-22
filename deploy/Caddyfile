@@ -1,0 +1,14 @@
+# Caddy gets and renews the TLS certificate on its own once DNS points here
+api.threadflank.com {
+	encode zstd gzip
+
+	# Drape requests carry photos inline, up to the API's 30 MB body limit
+	request_body {
+		max_size 32MB
+	}
+
+	reverse_proxy app:3003 {
+		health_uri /readyz
+		health_interval 10s
+	}
+}
