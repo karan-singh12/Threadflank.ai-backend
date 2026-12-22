@@ -1,10 +1,14 @@
 import * as dotenv from "dotenv";
 dotenv.config();
 
+import "./instrument";
+import * as Sentry from "@sentry/nestjs";
+
 // Some framework hooks (WebSocket connect/disconnect) are not awaited, so a failed
 // promise there must be logged instead of crashing the process
 process.on("unhandledRejection", (reason) => {
   console.error("[process] Unhandled promise rejection:", reason);
+  Sentry.captureException(reason);
 });
 
 import { NestFactory } from "@nestjs/core";
