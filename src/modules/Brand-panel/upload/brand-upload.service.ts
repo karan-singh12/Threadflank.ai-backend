@@ -6,7 +6,7 @@ import { randomUUID } from 'crypto';
 export class BrandUploadService {
   constructor(@Inject(STORAGE_PROVIDER) private readonly storage: IStorageProvider) {}
 
-  async uploadBase64(base64Data: string, filename: string = 'brand-asset.jpg', folder: string = 'brand-assets') {
+  async uploadBase64(base64Data: string, _filename: string = 'brand-asset.jpg', folder: string = 'brand-assets') {
     // Check if data URL format e.g. data:image/png;base64,....
     const matches = base64Data.match(/^data:([A-Za-z-+/]+);base64,(.+)$/);
     let buffer: Buffer;

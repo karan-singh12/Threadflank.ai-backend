@@ -657,7 +657,7 @@ export class ChatService {
       needsReverse = false;
     }
 
-    let messages = await this.prisma.message.findMany(queryOptions);
+    const messages = await this.prisma.message.findMany(queryOptions);
 
     if (needsReverse) {
       messages.reverse();
