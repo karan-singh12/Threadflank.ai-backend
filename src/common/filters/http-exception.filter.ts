@@ -1,5 +1,6 @@
 import { ExceptionFilter, Catch, ArgumentsHost, HttpException, HttpStatus } from "@nestjs/common";
 import { randomUUID } from "crypto";
+import * as Sentry from "@sentry/nestjs";
 
 const SENSITIVE_KEYS = ["password", "token", "secret", "apiKey", "creditCard", "refreshToken"];
 
@@ -42,6 +43,15 @@ export class HttpExceptionFilter implements ExceptionFilter {
       console.warn(`[${status}] ${request?.method} ${request?.url} (${userId})`);
     } else {
       this.logError(request, status, error, formattedMessage, userId, exception);
+
+      // Only server faults go to Sentry; 4xx are the caller's problem
+      if (status >= 500) {
+        Sentry.withScope((scope) => {
+          scope.setTag("route", `${request?.method} ${request?.routeOptions?.url ?? "unknown"}`);
+          if (userId !== "anonymous") scope.setUser({ id: String(userId) });
+          Sentry.captureException(exception);
+        });
+      }
     }
 
     const errors = Array.isArray(message)
