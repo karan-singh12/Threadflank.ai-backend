@@ -67,12 +67,19 @@ jobs:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
     steps:
+      # Until the VM exists the image is still built and pushed; only the deploy is skipped
+      - name: Deploy target configured?
+        if: env.DEPLOY_HOST == ''
+        run: echo "::notice::DEPLOY_HOST secret not set, skipping the deploy. Image ${SHA} is in GHCR."
+
       - uses: actions/checkout@v4
+        if: env.DEPLOY_HOST != ''
         with:
           ref: ${{ needs.build.outputs.sha }}
 
       # Host key is pinned from a secret; host key checking stays on
       - name: Set up SSH
+        if: env.DEPLOY_HOST != ''
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
@@ -83,10 +90,13 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
 
       - name: Copy deploy files
+        if: env.DEPLOY_HOST != ''
         run: scp -i ~/.ssh/deploy_key -r deploy "$DEPLOY_USER@$DEPLOY_HOST:/opt/threadflank/"
 
       - name: Deploy
+        if: env.DEPLOY_HOST != ''
         run: ssh -i ~/.ssh/deploy_key "$DEPLOY_USER@$DEPLOY_HOST" "bash /opt/threadflank/deploy/deploy.sh $SHA"
 
       - name: Check over HTTPS
+        if: env.DEPLOY_HOST != ''
         run: curl -fsS --retry 5 --retry-delay 5 https://api.threadflank.com/readyz
