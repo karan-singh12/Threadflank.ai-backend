@@ -1,0 +1,76 @@
+# Production stack on the VM: API, Redis and Caddy (TLS). Postgres stays on the managed database.
+# deploy.sh runs this with IMAGE_TAG set to the git SHA being deployed.
+name: threadflank
+
+services:
+  app:
+    image: ghcr.io/karan-singh12/threadflank-backend:${IMAGE_TAG:?IMAGE_TAG is required}
+    restart: unless-stopped
+    env_file: /opt/threadflank/.env
+    environment:
+      NODE_ENV: production
+      # Refuse to boot with localhost links, missing secrets or sandbox payments
+      ENV_STRICT: "true"
+      GIT_SHA: ${IMAGE_TAG}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_URL: redis://redis:6379
+    expose:
+      - "3003"
+    # Matches the 25 s force-exit in AppService, with headroom
+    stop_grace_period: 30s
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3003/readyz"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    # Files saved on local disk must survive a redeploy
+    volumes:
+      - uploads:/app/public/uploads
+      - avatars:/app/public/avatars
+      - user-files:/app/public/user
+      - general-files:/app/public/general
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+
+volumes:
+  uploads:
+  avatars:
+  user-files:
+  general-files:
+  redis-data:
+  caddy-data:
+  caddy-config:
