@@ -171,11 +171,11 @@ GEMINI_API_KEY="…"
 ```bash
 npm install              # also runs prisma generate
 npm run db:up            # PostgreSQL 17 in Docker on :5433
-npx prisma db push       # apply the schema
+npm run db:deploy        # apply the migrations in prisma/migrations
 npm run seed:all         # super admin, discover feed, demo users (password Demo@1234)
 ```
 
-`npm run db:reset` wipes the database, re-applies the schema and re-seeds. `npm run rag:ingest` loads published CMS content into the Pinecone RAG index (needs `PINECONE_API_KEY`).
+Schema changes go through migrations, see [docs/database-migrations.md](docs/database-migrations.md). `npm run db:reset` (local only) wipes the database, re-applies the schema and re-seeds. `npm run rag:ingest` loads published CMS content into the Pinecone RAG index (needs `PINECONE_API_KEY`).
 
 ### 3. Run
 ```bash

@@ -3,7 +3,7 @@
 # ------------------------------------------------------------------------------
 # Stage 1: Build & Compile
 # ------------------------------------------------------------------------------
-FROM node:20-bookworm-slim AS builder
+FROM node:24-bookworm-slim AS builder
 
 WORKDIR /app
 
@@ -32,7 +32,7 @@ RUN npm run build
 # ------------------------------------------------------------------------------
 # Stage 2: Production Runtime
 # ------------------------------------------------------------------------------
-FROM node:20-bookworm-slim AS runner
+FROM node:24-bookworm-slim AS runner
 
 WORKDIR /app
 
@@ -44,12 +44,16 @@ ENV NODE_ENV=production
 ENV PORT=3003
 ENV API_PORT=3003
 
+# The deployed commit, for logs and error reports (CD passes the SHA)
+ARG GIT_SHA=dev
+ENV GIT_SHA=$GIT_SHA
+
 # Copy package files and Prisma schema
 COPY package*.json ./
 COPY prisma ./prisma/
 COPY prisma.config.ts ./
 
-# Install production dependencies only
+# Production dependencies only; the Prisma CLI is one of them, so migrate deploy runs offline
 RUN npm ci --omit=dev
 
 # Generate Prisma Client in the runtime layer
