@@ -1,0 +1,2 @@
+# Accepted Trivy findings: one CVE per line, each with a comment saying why and when to review it.
+# Keep this list short; a base image bump (Dependabot) usually clears entries.
