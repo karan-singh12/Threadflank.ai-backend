@@ -3,7 +3,7 @@
 # ------------------------------------------------------------------------------
 # Stage 1: Build & Compile
 # ------------------------------------------------------------------------------
-FROM node:24-bookworm-slim AS builder
+FROM node:26-bookworm-slim AS builder
 
 WORKDIR /app
 
@@ -32,7 +32,7 @@ RUN npm run build
 # ------------------------------------------------------------------------------
 # Stage 2: Production Runtime
 # ------------------------------------------------------------------------------
-FROM node:24-bookworm-slim AS runner
+FROM node:26-bookworm-slim AS runner
 
 WORKDIR /app
 
