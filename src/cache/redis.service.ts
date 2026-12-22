@@ -1,8 +1,8 @@
-import { Injectable, OnModuleDestroy } from "@nestjs/common";
+import { Injectable, OnApplicationShutdown } from "@nestjs/common";
 import Redis from "ioredis";
 
 @Injectable()
-export class RedisService implements OnModuleDestroy {
+export class RedisService implements OnApplicationShutdown {
   private readonly client: Redis;
 
   constructor() {
@@ -44,7 +44,8 @@ export class RedisService implements OnModuleDestroy {
     await this.client.del(key);
   }
 
-  async onModuleDestroy() {
+  async onApplicationShutdown() {
     await this.client.quit();
+    console.log("[redis] Redis connection closed");
   }
 }

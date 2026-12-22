@@ -23,8 +23,11 @@ import { HttpExceptionFilter } from "./common/filters/http-exception.filter";
 import { RedisIoAdapter } from "./common/adapters/redis-io.adapter";
 import { SecurityObservabilityService } from "./modules/Admin-panel/security-observability/security-observability.service";
 import { getClientIp } from "./common/utils/client-ip.util";
+import { checkProductionEnv } from "./config/production-env";
 
 async function bootstrap() {
+  checkProductionEnv();
+
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
     new FastifyAdapter({
@@ -114,7 +117,7 @@ async function bootstrap() {
 
   // Health routes stay outside /api so orchestrators and uptime monitors can reach them
   app.setGlobalPrefix("api", {
-    exclude: ["", "health", "health/(.*)", "api/health", "api/health/(.*)"],
+    exclude: ["", "health", "health/(.*)", "api/health", "api/health/(.*)", "livez", "readyz"],
   });
 
   const swaggerConfig = new DocumentBuilder()
@@ -148,6 +151,8 @@ async function bootstrap() {
       forbidNonWhitelisted: true,
     })
   );
+
+  app.enableShutdownHooks();
 
   const port = process.env.PORT || process.env.API_PORT || 3003;
   await app.listen(port, "0.0.0.0");

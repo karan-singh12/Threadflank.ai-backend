@@ -65,7 +65,7 @@ RUN mkdir -p /app/public/uploads /app/public/avatars /app/public/user /app/publi
 EXPOSE 3003
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD curl -f http://localhost:3003/api/health || exit 1
+  CMD curl -f http://localhost:3003/health/ready || exit 1
 
 ENTRYPOINT ["dumb-init", "--"]
 CMD ["node", "dist/main.js"]
