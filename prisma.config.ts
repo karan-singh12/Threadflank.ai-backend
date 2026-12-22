@@ -9,6 +9,8 @@ export default defineConfig({
   },
   datasource: {
     url: process.env.DIRECT_URL || process.env.DATABASE_URL,
+    // Throwaway database Prisma replays migrations into when diffing them (CI sets it)
+    shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL,
   },
 });
 
