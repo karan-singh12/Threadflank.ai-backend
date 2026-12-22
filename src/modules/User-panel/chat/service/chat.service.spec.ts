@@ -5,7 +5,6 @@ import { BadRequestException, NotFoundException } from "@nestjs/common";
 
 describe("ChatService", () => {
   let service: ChatService;
-  let prisma: PrismaService;
 
   const mockPrismaService = {
     user: {
@@ -30,7 +29,6 @@ describe("ChatService", () => {
     }).compile();
 
     service = module.get<ChatService>(ChatService);
-    prisma = module.get<PrismaService>(PrismaService);
   });
 
   afterEach(() => {

@@ -7,6 +7,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "build": "nest build -p tsconfig.build.json",
+    "lint": "eslint \"src/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "dev": "npm run start:dev",
@@ -75,6 +76,7 @@
     "zod": "^3.24.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@nestjs/cli": "^11.0.0",
     "@nestjs/schematics": "^11.0.0",
     "@nestjs/testing": "^11.0.0",
@@ -84,12 +86,15 @@
     "@types/node": "^22.0.0",
     "@types/nodemailer": "^6.4.17",
     "@types/pg": "^8.20.0",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.1",
     "jest": "^30.4.2",
     "ts-jest": "^29.4.11",
     "ts-loader": "^9.5.0",
     "ts-node": "^10.9.0",
     "tsconfig-paths": "^4.2.0",
-    "typescript": "^5.7.0"
+    "typescript": "^5.7.0",
+    "typescript-eslint": "^8.77.0"
   },
   "jest": {
     "moduleFileExtensions": [

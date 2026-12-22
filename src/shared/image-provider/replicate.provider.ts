@@ -68,7 +68,7 @@ export class ReplicateImageProvider implements ImageProvider {
             throw new Error(`Replicate error ${created.status}: ${text.slice(0, 300)}`);
         }
 
-        let prediction = (await created.json()) as Prediction;
+        const prediction = (await created.json()) as Prediction;
         return this.poll(prediction.id, opts.timeoutMs);
     }
 
