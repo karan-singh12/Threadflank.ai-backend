@@ -50,6 +50,7 @@ import { SecurityObservabilityModule } from "./modules/Admin-panel/security-obse
 import { WidgetModule } from "./modules/Admin-panel/widget/widget.module";
 
 import { BrandPanelModule } from "./modules/Brand-panel/brand-panel.module";
+import { isLoadTestRequest } from "./common/utils/load-test-bypass";
 
 @Module({
   imports: [
@@ -88,8 +89,11 @@ import { BrandPanelModule } from "./modules/Brand-panel/brand-panel.module";
           storage,
 
           // Off in local development so repeated test logins don't hit 429.
-          // THROTTLE_ENABLED=true turns it on locally, production always has it
-          skipIf: () => process.env.NODE_ENV !== "production" && process.env.THROTTLE_ENABLED !== "true",
+          // THROTTLE_ENABLED=true turns it on locally, production always has it.
+          // k6 runs outside production skip it with x-load-test-key (see load/README.md)
+          skipIf: (context) =>
+            (process.env.NODE_ENV !== "production" && process.env.THROTTLE_ENABLED !== "true") ||
+            (context.getType() === "http" && isLoadTestRequest(context.switchToHttp().getRequest()?.headers)),
         };
       },
     }),
