@@ -7,6 +7,8 @@ import { StorageModule } from '../../../shared/storage/storage.module';
 import { PaymentsModule } from '../payments/payments.module';
 import { DrapeController } from './drape.controller';
 import { DrapeService } from './drape.service';
+import { RenderSlotsService } from './render-slots.service';
+import { CacheModule } from '../../../cache/cache.module';
 
 @Module({
     imports: [
@@ -16,9 +18,10 @@ import { DrapeService } from './drape.service';
         StorageModule.register(),
         CutoutModule,
         PaymentsModule,
+        CacheModule,
     ],
     controllers: [DrapeController],
-    providers: [DrapeService],
+    providers: [DrapeService, RenderSlotsService],
     exports: [DrapeService],
 })
 export class DrapeModule {}
