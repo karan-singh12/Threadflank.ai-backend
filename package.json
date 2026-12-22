@@ -29,6 +29,8 @@
     "redis:up": "docker compose up -d --wait redis",
     "services:up": "docker compose up -d --wait",
     "services:down": "docker compose down",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
     "db:reset": "prisma db push --force-reset && npm run seed",
     "studio:previews": "ts-node --transpile-only -P tsconfig.json scripts/generate-model-previews.ts"
   },
@@ -67,6 +69,7 @@
     "langchain": "^0.3.15",
     "nodemailer": "^6.10.0",
     "pg": "^8.22.0",
+    "prisma": "^7.8.0",
     "reflect-metadata": "^0.2.0",
     "rxjs": "^7.8.0",
     "zod": "^3.24.1"
@@ -82,7 +85,6 @@
     "@types/nodemailer": "^6.4.17",
     "@types/pg": "^8.20.0",
     "jest": "^30.4.2",
-    "prisma": "^7.8.0",
     "ts-jest": "^29.4.11",
     "ts-loader": "^9.5.0",
     "ts-node": "^10.9.0",
