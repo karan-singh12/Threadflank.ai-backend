@@ -101,11 +101,19 @@ export class AppService implements BeforeApplicationShutdown {
       };
     }
 
+    // Redis gates readiness only when configured, so a local run without it stays ready
+    const redisConfigured = !!this.redisService && !!(process.env.REDIS_HOST || process.env.REDIS_URL);
     const [database, redis] = await Promise.all([
       this.checkDatabase(),
-      this.redisService ? this.checkRedis() : Promise.resolve(null),
+      redisConfigured ? this.checkRedis() : Promise.resolve(null),
     ]);
-    const ready = database.status === "connected";
+    const dbUp = database.status === "connected";
+    const redisUp = !redis || redis.status === "connected";
+    const ready = dbUp && redisUp;
+
+    let error: string | undefined;
+    if (!dbUp) error = database.error || "Database unreachable";
+    else if (!redisUp) error = redis?.error || "Redis unreachable";
 
     return {
       ready,
@@ -113,7 +121,7 @@ export class AppService implements BeforeApplicationShutdown {
       database: database.status,
       redis: redis ? redis.status : "not_configured",
       latencyMs: database.latencyMs,
-      ...(ready ? {} : { error: database.error || "Database unreachable" }),
+      ...(error ? { error } : {}),
       timestamp: new Date().toISOString(),
     };
   }
