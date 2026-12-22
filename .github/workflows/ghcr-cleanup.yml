@@ -1,0 +1,20 @@
+name: GHCR cleanup
+
+# Keeps the newest 10 image versions, enough to roll back across a couple of weeks of deploys
+on:
+  schedule:
+    - cron: "0 3 * * 0"
+  workflow_dispatch:
+
+permissions:
+  packages: write
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/delete-package-versions@v5
+        with:
+          package-name: threadflank-backend
+          package-type: container
+          min-versions-to-keep: 10

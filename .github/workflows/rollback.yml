@@ -1,0 +1,56 @@
+name: Rollback
+
+# Puts an earlier image back live. Never runs migrations: expand/contract keeps old code
+# working on the newer schema (see docs/database-migrations.md).
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full 40-character git SHA of the image to put back live
+        required: true
+        type: string
+
+concurrency:
+  group: cd-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: https://api.threadflank.com/readyz
+    env:
+      SHA: ${{ inputs.sha }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+    steps:
+      - name: Check the SHA
+        run: |
+          if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "Give the full 40-character commit SHA (images are tagged with it)." >&2
+            exit 1
+          fi
+
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Roll back
+        run: |
+          start=$(date +%s)
+          ssh -i ~/.ssh/deploy_key "$DEPLOY_USER@$DEPLOY_HOST" "bash /opt/threadflank/deploy/deploy.sh $SHA --skip-migrations"
+          echo "Rolled back to $SHA in $(( $(date +%s) - start )) s" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Check over HTTPS
+        run: curl -fsS --retry 5 --retry-delay 5 https://api.threadflank.com/readyz
