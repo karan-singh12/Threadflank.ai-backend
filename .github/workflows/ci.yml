@@ -78,7 +78,33 @@ jobs:
         with:
           context: .
           push: false
+          load: true
+          tags: threadflank-backend:ci
           build-args: |
             GIT_SHA=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # Fails on fixable HIGH/CRITICAL issues; accepted ones go in .trivyignore with a reason
+      - name: Scan the image
+        # Pinned to a commit: this action's release tags were once force-pushed in a supply-chain attack
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: threadflank-backend:ci
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          trivyignores: .trivyignore
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Fails when a commit in this push or PR adds a key, token or password
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
