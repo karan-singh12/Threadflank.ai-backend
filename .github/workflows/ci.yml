@@ -65,6 +65,75 @@ jobs:
           PGPASSWORD=ci psql -h localhost -U ci -d ci -c "CREATE DATABASE shadow"
           npx prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code
 
+  # Boots the built API against empty Postgres and Redis, then runs 2 k6 users for 30 s
+  smoke:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/ci
+      JWT_SECRET: ci
+      ADMIN_JWT_SECRET: ci-admin
+      BRAND_JWT_SECRET: ci-brand
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+      PORT: 3003
+      NODE_ENV: development
+      LOAD_TEST_KEY: ci-load-test-key-0000
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx prisma generate
+
+      - run: npx prisma migrate deploy
+
+      - run: npm run build
+
+      - name: Start the API
+        run: |
+          nohup node dist/main.js > api.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:3003/readyz > /dev/null && exit 0
+            sleep 3
+          done
+          cat api.log
+          exit 1
+
+      - uses: grafana/setup-k6-action@v1
+
+      - name: k6 smoke
+        run: k6 run -e BASE_URL=http://localhost:3003 -e LOAD_TEST_KEY=$LOAD_TEST_KEY load/smoke.js
+
+      - name: API log
+        if: failure()
+        run: tail -100 api.log
+
   docker:
     needs: check
     runs-on: ubuntu-latest
