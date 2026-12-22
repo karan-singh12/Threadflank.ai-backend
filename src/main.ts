@@ -114,7 +114,7 @@ async function bootstrap() {
 
   // Health routes stay outside /api so orchestrators and uptime monitors can reach them
   app.setGlobalPrefix("api", {
-    exclude: ["", "health", "health/(.*)", "api/health", "api/health/(.*)"],
+    exclude: ["", "health", "health/(.*)", "api/health", "api/health/(.*)", "livez", "readyz"],
   });
 
   const swaggerConfig = new DocumentBuilder()
@@ -148,6 +148,8 @@ async function bootstrap() {
       forbidNonWhitelisted: true,
     })
   );
+
+  app.enableShutdownHooks();
 
   const port = process.env.PORT || process.env.API_PORT || 3003;
   await app.listen(port, "0.0.0.0");

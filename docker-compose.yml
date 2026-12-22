@@ -44,6 +44,7 @@ services:
       dockerfile: Dockerfile
     container_name: outfit-backend
     restart: unless-stopped
+    stop_grace_period: 30s
     ports:
       - "${API_PORT:-3003}:3003"
     env_file:

@@ -1,12 +1,21 @@
 import { Processor, WorkerHost } from "@nestjs/bullmq";
 import { Job } from "bullmq";
-import { Injectable } from "@nestjs/common";
+import { Injectable, OnApplicationShutdown } from "@nestjs/common";
 import { AppLogger } from "../../shared/logger/logger.service";
 
 @Processor("background-jobs")
 @Injectable()
-export class BackgroundJobsProcessor extends WorkerHost {
+export class BackgroundJobsProcessor extends WorkerHost implements OnApplicationShutdown {
   private readonly logger = new AppLogger();
+
+  async onApplicationShutdown() {
+    // WorkerHost does not close its BullMQ worker on shutdown, so drain active jobs explicitly
+    const worker = (this as any)._worker;
+    if (worker) {
+      await worker.close();
+      this.logger.info("BackgroundJobsProcessor", "BullMQ worker closed");
+    }
+  }
 
   async process(job: Job<any, any, string>): Promise<any> {
     this.logger.info(

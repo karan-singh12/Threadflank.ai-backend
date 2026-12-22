@@ -5,6 +5,8 @@ import Redis from "ioredis";
 
 export class RedisIoAdapter extends IoAdapter {
   private adapterConstructor: any;
+  private pubClient?: Redis;
+  private subClient?: Redis;
 
   async connectToRedis(): Promise<boolean> {
     const host = process.env.REDIS_HOST || "127.0.0.1";
@@ -32,6 +34,8 @@ export class RedisIoAdapter extends IoAdapter {
       const subClient = pubClient.duplicate();
       subClient.on("error", () => {});
 
+      this.pubClient = pubClient;
+      this.subClient = subClient;
       this.adapterConstructor = createAdapter(pubClient, subClient);
       console.log(`[ws] Socket.IO using Redis at ${host}:${port}`);
       return true;
@@ -49,5 +53,14 @@ export class RedisIoAdapter extends IoAdapter {
       server.adapter(this.adapterConstructor);
     }
     return server;
+  }
+
+  async close(server: any): Promise<void> {
+    await super.close(server);
+    await Promise.allSettled([
+      this.pubClient?.quit(),
+      this.subClient?.quit(),
+    ]);
+    console.log("[ws] Socket.IO server closed");
   }
 }
