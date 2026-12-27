@@ -3,6 +3,7 @@ import { LLMProvider } from './providers/base.provider';
 import { GeminiProvider } from './providers/gemini.provider';
 import { ClaudeProvider } from './providers/claude.provider';
 import { OpenAICompatibleProvider } from './providers/openai-compatible.provider';
+import { isAiMocked, MockProvider } from './providers/mock.provider';
 import { PROVIDER_NAMES, ProviderName } from './router/router.types';
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
@@ -35,7 +36,7 @@ export class ClientFactory {
   private readonly instances = new Map<ProviderName, LLMProvider>();
 
   isConfigured(provider: ProviderName): boolean {
-    return Boolean(process.env[PROVIDER_KEY_ENV[provider]]?.trim());
+    return isAiMocked() || Boolean(process.env[PROVIDER_KEY_ENV[provider]]?.trim());
   }
 
   configuredProviders(): ProviderName[] {
@@ -54,6 +55,7 @@ export class ClientFactory {
   private build(provider: ProviderName): LLMProvider {
     if (!PROVIDER_KEY_ENV[provider]) throw new Error(`Unknown LLM provider: ${provider}`);
     if (!this.isConfigured(provider)) throw new ProviderNotConfiguredError(provider);
+    if (isAiMocked()) return new MockProvider(provider);
     const key = process.env[PROVIDER_KEY_ENV[provider]]!.trim();
 
     switch (provider) {

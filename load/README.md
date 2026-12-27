@@ -8,9 +8,16 @@ Scripts for [k6](https://grafana.com/docs/k6/latest/). `BASE_URL` is the API ori
 | `discover.js` | Feed + brand directory + showcase reads, ramping to `TARGET_VUS` (50) | nothing |
 | `login.js` | Sign-ins per second (bcrypt bound) | `LOGIN_EMAIL`, `LOGIN_PASSWORD` of a verified test account |
 | `socket.js` | Live Socket.IO connections one instance holds | `TOKEN` (user JWT) |
-| `ask-data.js` | Admin text-to-SQL agent, 5 questions only (each call costs money) | `ADMIN_TOKEN` |
+| `ask-data.js` | Admin text-to-SQL agent, 5 questions only (real calls cost money) | `ADMIN_TOKEN` |
 
 Reads must hold `p(95) < 500 ms` and fewer than 1% failed requests.
+
+## AI routes
+
+Start the API with `AI_MOCK=true` and every AI text call returns a canned reply after
+`AI_MOCK_DELAY_MS` (800 ms), so `ask-data.js` costs nothing and measures the API rather than the
+vendor. It is ignored when `NODE_ENV=production`. Leave it off only for the few real calls that
+give you engine latency numbers.
 
 ## Rate limiter
 

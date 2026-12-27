@@ -1,5 +1,5 @@
-// Text-to-SQL agent (admin "Ask your data"). Every call costs money, so this stays tiny:
-// 1 VU, 5 questions. Needs an admin access token: -e ADMIN_TOKEN=...
+// Text-to-SQL agent (admin "Ask your data"). Run the API with AI_MOCK=true unless you want real
+// engine latency: real calls cost money, so this stays tiny. Needs: -e ADMIN_TOKEN=...
 import http from "k6/http";
 import { check, sleep } from "k6";
 import { API, headers } from "./lib/config.js";
