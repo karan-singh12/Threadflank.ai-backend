@@ -25,6 +25,8 @@ if (process.env.SENTRY_DSN) {
     },
 
     beforeSend: (event) => scrubEvent(event),
+    // The SDK streams spans by default, and their url attributes keep the query string
+    beforeSendSpan: (span) => scrubEvent(span),
     beforeBreadcrumb: (crumb) => (crumb.category === "console" ? null : crumb),
   });
 }
