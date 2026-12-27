@@ -36,6 +36,28 @@ export const aiCallCost = new Counter({
   registers: [registry],
 });
 
+export const drapeStageDuration = new Histogram({
+  name: "drape_stage_duration_seconds",
+  help: "Drape pipeline stage duration, failed attempts included",
+  labelNames: ["stage"] as const,
+  buckets: [0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 40, 60, 120, 300],
+  registers: [registry],
+});
+
+// render: one person dressed, compose: a group image, fetch: result bytes from the engine,
+// store: upload to storage
+export type DrapeStage = "render" | "compose" | "video" | "fetch" | "cutout" | "store";
+
+// Failures are timed too: a render that hangs until its timeout is what this should show
+export async function timeDrapeStage<T>(stage: DrapeStage, work: () => Promise<T>): Promise<T> {
+  const end = drapeStageDuration.startTimer({ stage });
+  try {
+    return await work();
+  } finally {
+    end();
+  }
+}
+
 // Read at scrape time, so nothing polls between scrapes
 type SocketServer = { engine?: { clientsCount?: number } };
 let socketServer: SocketServer | null = null;

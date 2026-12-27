@@ -5,6 +5,7 @@ import { ImageProviderService } from '../../../shared/image-provider/image-provi
 import { IStorageProvider, STORAGE_PROVIDER } from '../../../shared/storage/storage.interface';
 import { downloadStored } from '../../../shared/storage/r2-objects';
 import { AspectRatio, ImageResult } from '../../../shared/image-provider/image-provider.interface';
+import { timeDrapeStage } from '../../../metrics/metrics';
 import { buildGroupPrompt, buildOnePassGroupPrompt, buildPersonPrompt, groupImageCount, normalisePieces, resolvePosture } from './drape-prompt.builder';
 import { AnimateDto } from './dto/animate.dto';
 import { GroupDrapeDto } from './dto/group-drape.dto';
@@ -108,19 +109,19 @@ export class DrapeService {
 
         const images = [dto.modelImageUrl, ...activeSlots.map((s) => s.garmentUrl)];
 
-        const genResult = await this.imageProvider.generate({
+        const genResult = await timeDrapeStage('render', () => this.imageProvider.generate({
             prompt,
             images,
             aspectRatio: '3:4',
-        });
+        }));
 
-        let imageBuffer = await this.urlOrDataToBuffer(genResult.url);
+        let imageBuffer = await timeDrapeStage('fetch', () => this.urlOrDataToBuffer(genResult.url));
 
         // Background removal is optional
         let noBackground = false;
         if (dto.removeBackground) {
             try {
-                const cutoutResult = await this.cutout.removeBackground(imageBuffer);
+                const cutoutResult = await timeDrapeStage('cutout', () => this.cutout.removeBackground(imageBuffer));
                 imageBuffer = cutoutResult.png;
                 noBackground = true;
             } catch (err) {
@@ -129,12 +130,12 @@ export class DrapeService {
         }
 
         const filename = `drape-${userId}-${Date.now()}.png`;
-        const saved = await this.storage.save({
+        const saved = await timeDrapeStage('store', () => this.storage.save({
             buffer: imageBuffer,
             filename,
             folder: 'drape-results',
             mimetype: 'image/png',
-        });
+        }));
 
         const record = await this.prisma.drapedResult.create({
             data: {
@@ -175,7 +176,7 @@ export class DrapeService {
                 if (normalisePieces(person.outfit).length === 0) return null;
                 const single = dto.people.length === 1;
                 const job = single ? buildPersonPrompt(person, dto.styling, dto.scene) : buildPersonPrompt(person);
-                return this.imageProvider.generate({ ...job, aspectRatio: '3:4', engines: ['gemini'] });
+                return timeDrapeStage('render', () => this.imageProvider.generate({ ...job, aspectRatio: '3:4', engines: ['gemini'] }));
             }),
         );
 
@@ -216,12 +217,12 @@ export class DrapeService {
         const posture = resolvePosture(dto.people, dto.posture ?? 'auto');
         try {
             const job = buildGroupPrompt(dto, dressed);
-            const group = await this.imageProvider.generate({
+            const group = await timeDrapeStage('compose', () => this.imageProvider.generate({
                 ...job,
                 aspectRatio: groupAspect(dto.people.length),
                 engines: ['gemini'],
                 geminiModel: process.env.GEMINI_GROUP_MODEL?.trim() || undefined,
-            });
+            }));
             const imageUrl = await this.saveImage(group.url, `drape-group-${userId}-${stamp}.png`);
             const record = await this.recordResult(userId, imageUrl, slots, group.provider, group.model);
             return { imageUrl, composed: true, posture, people, provider: group.provider, model: group.model, resultId: record.id };
@@ -235,12 +236,12 @@ export class DrapeService {
     private async processGroupInOneRequest(userId: string, dto: GroupDrapeDto, stamp: number): Promise<GroupDrapeResult> {
         const posture = resolvePosture(dto.people, dto.posture ?? 'auto');
         const job = buildOnePassGroupPrompt(dto);
-        const group = await this.imageProvider.generate({
+        const group = await timeDrapeStage('compose', () => this.imageProvider.generate({
             ...job,
             aspectRatio: groupAspect(dto.people.length),
             engines: ['gemini'],
             geminiModel: process.env.GEMINI_GROUP_MODEL?.trim() || undefined,
-        });
+        }));
         const imageUrl = await this.saveImage(group.url, `drape-group-${userId}-${stamp}.png`);
         const slots = Array.from(new Set(dto.people.flatMap((p) => normalisePieces(p.outfit).map((o) => o.slot))));
         const record = await this.recordResult(userId, imageUrl, slots, group.provider, group.model);
@@ -265,20 +266,20 @@ export class DrapeService {
             prompt = dto.prompt || 'High-end editorial fashion photograph of this exact person with updated styling.';
         }
 
-        const genResult = await this.imageProvider.generate({
+        const genResult = await timeDrapeStage('render', () => this.imageProvider.generate({
             prompt,
             images: [dto.image],
             aspectRatio: '3:4',
-        });
+        }));
 
-        const imageBuffer = await this.urlOrDataToBuffer(genResult.url);
+        const imageBuffer = await timeDrapeStage('fetch', () => this.urlOrDataToBuffer(genResult.url));
         const filename = `look-edit-${userId}-${Date.now()}.png`;
-        const saved = await this.storage.save({
+        const saved = await timeDrapeStage('store', () => this.storage.save({
             buffer: imageBuffer,
             filename,
             folder: 'drape-results',
             mimetype: 'image/png',
-        });
+        }));
 
         return {
             imageUrl: saved.url,
@@ -292,7 +293,7 @@ export class DrapeService {
         const prompt = `${motionDesc} Keep the person's face, body and every detail of the outfit exactly the same. Steady camera, photorealistic, smooth motion.`;
 
         const model = process.env.LIVENESS_MODEL || 'wan-video/wan-2.2-i2v-fast';
-        const res = await this.imageProvider.generate({
+        const res = await timeDrapeStage('video', () => this.imageProvider.generate({
             prompt,
             images: [dto.image],
             replicate: {
@@ -318,19 +319,19 @@ export class DrapeService {
                     return Array.isArray(data.output) ? data.output[0] : data.output;
                 },
             },
-        });
+        }));
 
         return { videoUrl: res.url };
     }
 
     // PNG bytes and the subject's bounding box
     async processCutout(buffer: Buffer) {
-        return this.cutout.removeBackground(buffer);
+        return timeDrapeStage('cutout', () => this.cutout.removeBackground(buffer));
     }
 
     private async saveImage(urlOrData: string, filename: string): Promise<string> {
-        const buffer = await this.urlOrDataToBuffer(urlOrData);
-        const saved = await this.storage.save({ buffer, filename, folder: 'drape-results', mimetype: 'image/png' });
+        const buffer = await timeDrapeStage('fetch', () => this.urlOrDataToBuffer(urlOrData));
+        const saved = await timeDrapeStage('store', () => this.storage.save({ buffer, filename, folder: 'drape-results', mimetype: 'image/png' }));
         return saved.url;
     }
 

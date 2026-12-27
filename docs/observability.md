@@ -17,6 +17,7 @@ Open http://localhost:3005 → Dashboards → Threadflank → **Threadflank API*
 |---|---|---|
 | `http_requests_total`, `http_request_duration_seconds` | `method`, `route` (pattern, never the raw URL), `status` | Fastify `onResponse` hook in `main.ts` |
 | `ai_call_duration_seconds`, `ai_call_cost_usd_total` | `provider`, `task`, `success` | `AiRequestLoggerService`, same numbers as `AiRequestLog` |
+| `drape_stage_duration_seconds` | `stage` (`render`, `compose`, `video`, `fetch`, `cutout`, `store`) | `timeDrapeStage` in `DrapeService`, failed attempts included |
 | `socketio_connected_clients` | | Socket.IO engine, read at scrape time |
 | `bullmq_queue_jobs` | `queue`, `state` | `getJobCounts()`, read at scrape time |
 | `process_*`, `nodejs_*` | | prom-client default metrics (memory, CPU, event loop lag, GC) |
