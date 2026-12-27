@@ -12,9 +12,10 @@ services:
       # Refuse to boot with localhost links, missing secrets or sandbox payments
       ENV_STRICT: "true"
       GIT_SHA: ${IMAGE_TAG}
-      REDIS_HOST: redis
+      # Terraform (infra/) points these at ElastiCache through deploy/.env
+      REDIS_HOST: ${REDIS_HOST:-redis}
       REDIS_PORT: "6379"
-      REDIS_URL: redis://redis:6379
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
     expose:
       - "3003"
     # Matches the 25 s force-exit in AppService, with headroom

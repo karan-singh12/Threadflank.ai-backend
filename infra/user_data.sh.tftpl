@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# First boot: Docker, the deploy user CD logs in as, and the app's .env built from SSM.
+set -euo pipefail
+
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -y
+apt-get install -y ca-certificates curl
+
+install -m 0755 -d /etc/apt/keyrings
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+chmod a+r /etc/apt/keyrings/docker.asc
+. /etc/os-release
+echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $VERSION_CODENAME stable" > /etc/apt/sources.list.d/docker.list
+apt-get update -y
+apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+snap install aws-cli --classic
+
+id deploy >/dev/null 2>&1 || useradd --create-home --shell /bin/bash deploy
+usermod -aG docker deploy
+install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+echo '${deploy_public_key}' > /home/deploy/.ssh/authorized_keys
+chown deploy:deploy /home/deploy/.ssh/authorized_keys
+chmod 600 /home/deploy/.ssh/authorized_keys
+
+install -d -o deploy -g deploy /opt/threadflank /opt/threadflank/deploy
+
+# Compose reads this to point the app at ElastiCache instead of the bundled container
+echo 'REDIS_HOST=${redis_host}' > /opt/threadflank/deploy/.env
+echo 'REDIS_URL=redis://${redis_host}:6379' >> /opt/threadflank/deploy/.env
+chown deploy:deploy /opt/threadflank/deploy/.env
+
+# Rerun with sudo after changing a parameter, then redeploy the live tag
+cat > /usr/local/bin/threadflank-env <<'SCRIPT'
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+tmp="$(mktemp)"
+/snap/bin/aws ssm get-parameters-by-path --region ${region} --path '${parameter_path}' --with-decryption \
+  --query 'Parameters[].[Name,Value]' --output text |
+  while IFS=$'\t' read -r name value; do
+    # Single quotes stop Compose from expanding "$" inside secrets
+    printf "%s='%s'\n" "$${name##*/}" "$${value//\'/\\\'}"
+  done > "$tmp"
+install -m 600 -o deploy -g deploy "$tmp" /opt/threadflank/.env
+rm -f "$tmp"
+echo "Wrote $(wc -l < /opt/threadflank/.env) settings to /opt/threadflank/.env"
+SCRIPT
+chmod 755 /usr/local/bin/threadflank-env
+/usr/local/bin/threadflank-env
