@@ -19,7 +19,7 @@ The schema lives in `prisma/schema.prisma`, and every change to it ships as a mi
 
 ## Production
 
-The deploy script (`deploy/deploy.sh`) runs `npx prisma migrate deploy` with the new image before the new container starts. A rollback never runs migrations: it starts the older image against the current schema.
+The deploy script (`deploy/deploy.sh`) runs `prisma migrate deploy` with the new image before the new container starts. A rollback never runs migrations: it starts the older image against the current schema.
 
 ## Expand/contract: keep rollback safe
 

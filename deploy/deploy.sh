@@ -18,7 +18,7 @@ export IMAGE_TAG="$TAG"
 
 if [[ "$SKIP_MIGRATIONS" != "--skip-migrations" ]]; then
   echo "Running migrations"
-  "${COMPOSE[@]}" run --rm --no-deps app npx --no-install prisma migrate deploy
+  "${COMPOSE[@]}" run --rm --no-deps app ./node_modules/.bin/prisma migrate deploy
 fi
 
 "${COMPOSE[@]}" up -d --remove-orphans redis caddy
