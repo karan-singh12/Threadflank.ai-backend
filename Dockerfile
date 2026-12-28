@@ -59,6 +59,9 @@ RUN npm ci --omit=dev
 # Generate Prisma Client in the runtime layer
 RUN npx prisma generate
 
+# The running API needs no package manager, and npm bundles its own dependencies with CVEs
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+
 # Copy compiled application code and static assets from builder stage
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/public ./public

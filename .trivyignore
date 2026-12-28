@@ -1,2 +1,6 @@
 # Accepted Trivy findings: one CVE per line, each with a comment saying why and when to review it.
 # Keep this list short; a base image bump (Dependabot) usually clears entries.
+
+# langsmith 0.3.x: only pulling a public prompt from LangChain Hub is affected, and the app never
+# pulls prompts or enables tracing. LangChain 0.3 pins this major; remove with the LangChain 1.x upgrade.
+CVE-2026-45134

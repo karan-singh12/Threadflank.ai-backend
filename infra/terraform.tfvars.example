@@ -1,0 +1,9 @@
+# Copy to terraform.tfvars (ignored by Git) and fill in
+state_bucket      = "change-me-threadflank-tfstate"
+alert_email       = "you@example.com"
+deploy_public_key = "ssh-ed25519 AAAA... deploy@threadflank"
+
+# region               = "ap-south-1"
+# instance_type        = "t3.small"
+# use_rds_url          = true
+# keep_data_on_destroy = false

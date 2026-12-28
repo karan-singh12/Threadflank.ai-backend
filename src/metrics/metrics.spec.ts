@@ -1,6 +1,6 @@
 import * as http from "http";
 import { AddressInfo } from "net";
-import { recordHttp, registry, startMetricsServer, trackQueue } from "./metrics";
+import { recordHttp, registry, startMetricsServer, timeDrapeStage, trackQueue } from "./metrics";
 
 const get = (port: number, path: string) =>
   new Promise<{ status: number; body: string }>((resolve, reject) => {
@@ -45,6 +45,14 @@ describe("metrics", () => {
     expect(metrics.body).toContain("process_cpu_user_seconds_total");
     expect((await get(port, "/api/health")).status).toBe(404);
     server.close();
+  });
+
+  it("times drape stages, failed ones too, and passes results and errors through", async () => {
+    await expect(timeDrapeStage("render", async () => "image")).resolves.toBe("image");
+    await expect(timeDrapeStage("render", async () => Promise.reject(new Error("engine down")))).rejects.toThrow("engine down");
+
+    const text = await registry.metrics();
+    expect(text).toContain('drape_stage_duration_seconds_count{stage="render"} 2');
   });
 
   it("stays off with METRICS_PORT=off", () => {

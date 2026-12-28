@@ -1,2 +1,4 @@
 # Shell scripts run on Linux; CRLF would break them
 *.sh text eol=lf
+# So does the first-boot script Terraform hands to the server
+*.tftpl text eol=lf
